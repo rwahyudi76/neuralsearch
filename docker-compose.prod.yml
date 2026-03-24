@@ -1,0 +1,73 @@
+version: "3.9"
+
+# =============================================================
+# NeuralSearch — Production Overrides (VPS)
+# Usage: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+# =============================================================
+
+services:
+
+  api:
+    image: registry.gitlab.com/w11ga/neuralsearch/api:latest
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 1G
+    environment:
+      API_ENV: production
+      LOG_LEVEL: info
+
+  indexer:
+    image: registry.gitlab.com/w11ga/neuralsearch/indexer:latest
+    deploy:
+      resources:
+        limits:
+          cpus: "4"
+          memory: 4G    # ML model needs memory
+
+  dashboard:
+    image: registry.gitlab.com/w11ga/neuralsearch/dashboard:latest
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+
+  postgres:
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  qdrant:
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 2G
+
+  redis:
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  # ── Caddy HTTPS Reverse Proxy ────────────────────────────────
+  caddy:
+    image: caddy:2-alpine
+    container_name: ns_caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [internal, external]
+    depends_on: [api, dashboard]
+
+volumes:
+  caddy_data:
+  caddy_config:

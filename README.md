@@ -1,93 +1,446 @@
-# neuralsearch
+# NeuralSearch
 
+[![Build Status](https://img.shields.io/gitlab/pipeline-status/w11ga/neuralsearch?branch=main&label=build)](https://gitlab.com/w11ga/neuralsearch/-/pipelines)
+[![License: MIT](https://img.shields.io/badge/License-MIT-7B6AF7.svg)](LICENSE)
+[![VS Code Marketplace](https://img.shields.io/visual-studio-marketplace/v/w11ga.neuralsearch?label=VS%20Code&color=22D3EE)](https://marketplace.visualstudio.com/items?itemName=w11ga.neuralsearch)
 
+---
 
-## Getting started
+> **Google for your own codebase.**
+> Self-hosted semantic code search powered by CodeBERT.
+> No data leaves your machine.
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+---
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+## English
 
-## Add your files
+### Features
 
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+- **Semantic search** — find code by meaning, not just keywords
+  ("function that retries failed HTTP requests" finds the right function even without those exact words)
+- **15 languages** — Go, Python, TypeScript, JavaScript, Java, Rust, C, C++, Ruby, PHP, Kotlin, Swift, C#, Scala, Lua
+- **Three search modes** — `fast` (ANN only, ~5 ms), `precise` (+ cross-encoder re-rank, ~80 ms), `hybrid` (+ BM25 keyword boost)
+- **VSCode extension** — search from Command Palette, jump directly to matching line
+- **Web dashboard** — manage workspaces, trigger index, browse results in the browser
+- **Incremental indexing** — only re-index files that changed (SHA-256 hash cache)
+- **Fully private** — runs entirely on your hardware; CodeBERT model is downloaded once then works offline
+- **Fast setup** — one `docker compose up` command and you're running
+
+### Architecture
 
 ```
-cd existing_repo
-git remote add origin https://gitlab.com/w11ga/neuralsearch.git
-git branch -M main
-git push -uf origin main
+┌─────────────────────┐     ┌─────────────────────┐
+│   VSCode Extension  │     │    Web Dashboard     │
+│  (TypeScript/VSIX)  │     │  (FastAPI + HTMX)   │
+└──────────┬──────────┘     └──────────┬──────────┘
+           │  HTTP / WebSocket          │  HTTP
+           └──────────────┬────────────┘
+                          │
+                 ┌────────▼────────┐
+                 │   Go API GW     │
+                 │   :8090 (chi)   │
+                 │  Rate Limit     │
+                 │  Auth (Bearer)  │
+                 │  Redis Cache    │
+                 └────────┬────────┘
+                          │
+          ┌───────────────┼───────────────┐
+          │               │               │
+ ┌────────▼───────┐ ┌─────▼──────┐ ┌─────▼──────┐
+ │ Python Indexer │ │   Qdrant   │ │ PostgreSQL │
+ │   :8091        │ │   :6333    │ │ +pgvector  │
+ │  CodeBERT 768d │ │  Vector DB │ │   :5432    │
+ └────────────────┘ └────────────┘ └────────────┘
+                                         │
+                                  ┌──────▼──────┐
+                                  │    Redis    │
+                                  │    :6379    │
+                                  │  Cache/Jobs │
+                                  └─────────────┘
 ```
 
-## Integrate with your tools
+Full architecture documentation: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 
-* [Set up project integrations](https://gitlab.com/w11ga/neuralsearch/-/settings/integrations)
+---
 
-## Collaborate with your team
+### Quick Start
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+#### Linux / macOS
 
-## Test and Deploy
+**Requirements**: Docker 24+, Docker Compose v2, 4 GB RAM (8 GB recommended for GPU indexing)
 
-Use the built-in continuous integration in GitLab.
+```bash
+# 1. Clone the repository
+git clone https://gitlab.com/w11ga/neuralsearch.git
+cd neuralsearch
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
+# 2. Copy and edit the environment file
+cp .env.example .env
+# Open .env and set NEURALSEARCH_SECRET_KEY and POSTGRES_PASSWORD
 
-***
+# 3. Start all services (first run downloads CodeBERT model ~450 MB)
+docker compose up -d
 
-# Editing this README
+# 4. Create your first API key
+docker compose exec api ./neuralsearch key create --label "local-dev"
+# Output: ns_live_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+# 5. Index your first project
+curl -X POST http://localhost:8090/api/v1/index \
+  -H "Authorization: Bearer ns_live_xxxx" \
+  -H "Content-Type: application/json" \
+  -d '{"path":"/path/to/your/project","workspace":"my-project"}'
 
-## Suggestions for a good README
+# 6. Search
+curl -X POST http://localhost:8090/api/v1/search \
+  -H "Authorization: Bearer ns_live_xxxx" \
+  -H "Content-Type: application/json" \
+  -d '{"query":"function that validates JWT tokens","limit":5}'
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+# 7. Open the web dashboard
+open http://localhost:3000
+```
 
-## Name
-Choose a self-explaining name for your project.
+#### Windows
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+**Requirements**: Docker Desktop 4.28+ with WSL2 backend
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+```powershell
+# 1. Clone the repository
+git clone https://gitlab.com/w11ga/neuralsearch.git
+cd neuralsearch
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+# 2. Copy the environment file
+Copy-Item .env.example .env
+# Edit .env with your preferred text editor
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+# 3. Start all services
+docker compose up -d
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+# 4. Create your first API key
+docker compose exec api ./neuralsearch key create --label "local-dev"
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+# 5. Index a project (use Windows path — Docker will map it via WSL2)
+curl.exe -X POST http://localhost:8090/api/v1/index `
+  -H "Authorization: Bearer ns_live_xxxx" `
+  -H "Content-Type: application/json" `
+  -d '{\"path\":\"/mnt/c/Users/YourName/projects/my-project\",\"workspace\":\"my-project\"}'
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+# 6. Open the web dashboard
+Start-Process "http://localhost:3000"
+```
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+---
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+### VSCode Extension Setup
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+1. Install from the VS Code Marketplace:
+   search **NeuralSearch** or run:
+   ```
+   ext install w11ga.neuralsearch
+   ```
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+2. Open VS Code Settings (`Ctrl+,` / `Cmd+,`) and configure:
+   ```json
+   {
+     "neuralSearch.apiUrl": "http://localhost:8090",
+     "neuralSearch.defaultWorkspace": "my-project",
+     "neuralSearch.defaultMode": "precise"
+   }
+   ```
 
-## License
-For open source projects, say how it is licensed.
+3. Store your API key securely (VS Code SecretStorage — never stored in plain text):
+   - Open Command Palette (`Ctrl+Shift+P` / `Cmd+Shift+P`)
+   - Run `NeuralSearch: Set API Key`
+   - Paste your key
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+4. Search:
+   - `Ctrl+Shift+P` → `NeuralSearch: Search`
+   - Type a natural language query
+   - Click a result to jump to the exact line
+
+---
+
+### Configuration
+
+All configuration is via environment variables in `.env`:
+
+| Variable                    | Default              | Description                                      |
+|-----------------------------|----------------------|--------------------------------------------------|
+| `NEURALSEARCH_SECRET_KEY`   | —                    | **Required.** Random 32-byte hex string          |
+| `NEURALSEARCH_PORT`         | `8090`               | Go API gateway port                              |
+| `INDEXER_PORT`              | `8091`               | Python indexer port                              |
+| `DASHBOARD_PORT`            | `3000`               | Web dashboard port                               |
+| `POSTGRES_HOST`             | `postgres`           | PostgreSQL host                                  |
+| `POSTGRES_PORT`             | `5432`               | PostgreSQL port                                  |
+| `POSTGRES_DB`               | `neuralsearch`       | Database name                                    |
+| `POSTGRES_USER`             | `neuralsearch`       | Database user                                    |
+| `POSTGRES_PASSWORD`         | —                    | **Required.** Database password                  |
+| `QDRANT_HOST`               | `qdrant`             | Qdrant host                                      |
+| `QDRANT_PORT`               | `6333`               | Qdrant gRPC/HTTP port                            |
+| `REDIS_URL`                 | `redis://redis:6379` | Redis connection URL                             |
+| `EMBEDDING_MODEL`           | `microsoft/codebert-base` | HuggingFace model ID                        |
+| `EMBEDDING_BATCH_SIZE`      | `32`                 | Batch size for indexing (reduce if OOM)          |
+| `CACHE_TTL_SEARCH`          | `60`                 | Search result cache TTL in seconds               |
+| `RATE_LIMIT_DEFAULT`        | `60`                 | Requests per minute per API key (default)        |
+| `RATE_LIMIT_SEARCH`         | `30`                 | Requests per minute per API key (search)         |
+| `LOG_LEVEL`                 | `info`               | `debug` \| `info` \| `warn` \| `error`           |
+
+---
+
+### API Key Usage
+
+```bash
+# Create a key
+docker compose exec api ./neuralsearch key create --label "ci-pipeline"
+
+# List keys
+docker compose exec api ./neuralsearch key list
+
+# Revoke a key
+docker compose exec api ./neuralsearch key revoke ns_live_xxxx
+```
+
+All API requests require:
+```
+Authorization: Bearer <your_api_key>
+```
+
+Full API documentation: [`docs/API.md`](docs/API.md)
+
+---
+
+### Contributing
+
+Contributions are welcome.
+
+1. Fork the repository
+2. Create a branch from `develop`: `git checkout -b feature/MMDD-your-feature`
+3. Make your changes — follow the build order: schema → API → UI
+4. Run the test suite: `make test`
+5. Open a merge request against `develop`
+
+Please open an issue first for large changes to discuss the approach.
+
+---
+
+### License
+
+MIT — see [LICENSE](LICENSE).
+
+---
+---
+
+## Bahasa Indonesia
+
+> **Google untuk kodebase kamu sendiri.**
+> Mesin pencari kode semantik yang berjalan sepenuhnya di komputer kamu.
+> Tidak ada data yang keluar dari mesinmu.
+
+---
+
+### Fitur
+
+- **Pencarian semantik** — temukan kode berdasarkan makna, bukan hanya kata kunci
+  ("fungsi yang mencoba ulang permintaan HTTP yang gagal" menemukan fungsi yang tepat meski kata-katanya berbeda)
+- **15 bahasa pemrograman** — Go, Python, TypeScript, JavaScript, Java, Rust, C, C++, Ruby, PHP, Kotlin, Swift, C#, Scala, Lua
+- **Tiga mode pencarian** — `fast` (ANN saja, ~5 ms), `precise` (+ cross-encoder re-ranking, ~80 ms), `hybrid` (+ booster kata kunci BM25)
+- **Ekstensi VSCode** — cari dari Command Palette, langsung lompat ke baris yang cocok
+- **Dashboard web** — kelola workspace, picu pengindeksan, jelajahi hasil di browser
+- **Pengindeksan inkremental** — hanya mengindeks ulang file yang berubah (cache hash SHA-256)
+- **Sepenuhnya privat** — berjalan di perangkerasmu sendiri; model CodeBERT diunduh sekali lalu bekerja secara offline
+- **Setup cepat** — satu perintah `docker compose up` dan langsung bisa digunakan
+
+### Arsitektur
+
+```
+┌─────────────────────┐     ┌─────────────────────┐
+│   Ekstensi VSCode   │     │    Dashboard Web     │
+│  (TypeScript/VSIX)  │     │  (FastAPI + HTMX)   │
+└──────────┬──────────┘     └──────────┬──────────┘
+           │  HTTP / WebSocket          │  HTTP
+           └──────────────┬────────────┘
+                          │
+                 ┌────────▼────────┐
+                 │  Go API Gateway │
+                 │   :8090 (chi)   │
+                 │  Rate Limiting  │
+                 │  Auth (Bearer)  │
+                 │  Cache Redis    │
+                 └────────┬────────┘
+                          │
+          ┌───────────────┼───────────────┐
+          │               │               │
+ ┌────────▼───────┐ ┌─────▼──────┐ ┌─────▼──────┐
+ │Python Indexer  │ │   Qdrant   │ │ PostgreSQL │
+ │   :8091        │ │   :6333    │ │ +pgvector  │
+ │  CodeBERT 768d │ │  Vector DB │ │   :5432    │
+ └────────────────┘ └────────────┘ └────────────┘
+                                         │
+                                  ┌──────▼──────┐
+                                  │    Redis    │
+                                  │    :6379    │
+                                  │ Cache/Jobs  │
+                                  └─────────────┘
+```
+
+Dokumentasi arsitektur lengkap: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
+
+---
+
+### Quick Start
+
+#### Linux / macOS
+
+**Persyaratan**: Docker 24+, Docker Compose v2, RAM 4 GB (8 GB direkomendasikan untuk pengindeksan GPU)
+
+```bash
+# 1. Clone repository
+git clone https://gitlab.com/w11ga/neuralsearch.git
+cd neuralsearch
+
+# 2. Salin dan edit file environment
+cp .env.example .env
+# Buka .env dan isi NEURALSEARCH_SECRET_KEY serta POSTGRES_PASSWORD
+
+# 3. Jalankan semua layanan (unduhan model CodeBERT ~450 MB hanya sekali)
+docker compose up -d
+
+# 4. Buat API key pertamamu
+docker compose exec api ./neuralsearch key create --label "local-dev"
+# Output: ns_live_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+
+# 5. Indeks proyek pertamamu
+curl -X POST http://localhost:8090/api/v1/index \
+  -H "Authorization: Bearer ns_live_xxxx" \
+  -H "Content-Type: application/json" \
+  -d '{"path":"/path/ke/proyekmu","workspace":"proyek-saya"}'
+
+# 6. Cari kode
+curl -X POST http://localhost:8090/api/v1/search \
+  -H "Authorization: Bearer ns_live_xxxx" \
+  -H "Content-Type: application/json" \
+  -d '{"query":"fungsi yang memvalidasi token JWT","limit":5}'
+
+# 7. Buka dashboard web
+open http://localhost:3000
+```
+
+#### Windows
+
+**Persyaratan**: Docker Desktop 4.28+ dengan backend WSL2
+
+```powershell
+# 1. Clone repository
+git clone https://gitlab.com/w11ga/neuralsearch.git
+cd neuralsearch
+
+# 2. Salin file environment
+Copy-Item .env.example .env
+# Edit .env dengan text editor pilihanmu
+
+# 3. Jalankan semua layanan
+docker compose up -d
+
+# 4. Buat API key
+docker compose exec api ./neuralsearch key create --label "local-dev"
+
+# 5. Indeks sebuah proyek (gunakan path Windows — Docker memetakannya via WSL2)
+curl.exe -X POST http://localhost:8090/api/v1/index `
+  -H "Authorization: Bearer ns_live_xxxx" `
+  -H "Content-Type: application/json" `
+  -d '{\"path\":\"/mnt/c/Users/NamaMu/projects/proyek-saya\",\"workspace\":\"proyek-saya\"}'
+
+# 6. Buka dashboard web
+Start-Process "http://localhost:3000"
+```
+
+---
+
+### Setup Ekstensi VSCode
+
+1. Pasang dari VS Code Marketplace:
+   cari **NeuralSearch** atau jalankan:
+   ```
+   ext install w11ga.neuralsearch
+   ```
+
+2. Buka Pengaturan VS Code (`Ctrl+,` / `Cmd+,`) dan konfigurasi:
+   ```json
+   {
+     "neuralSearch.apiUrl": "http://localhost:8090",
+     "neuralSearch.defaultWorkspace": "proyek-saya",
+     "neuralSearch.defaultMode": "precise"
+   }
+   ```
+
+3. Simpan API key dengan aman (VS Code SecretStorage — tidak disimpan sebagai teks biasa):
+   - Buka Command Palette (`Ctrl+Shift+P` / `Cmd+Shift+P`)
+   - Jalankan `NeuralSearch: Set API Key`
+   - Tempel API key kamu
+
+4. Cara mencari:
+   - `Ctrl+Shift+P` → `NeuralSearch: Search`
+   - Ketik kueri dalam bahasa alami
+   - Klik hasil untuk langsung lompat ke baris yang tepat
+
+---
+
+### Konfigurasi
+
+Semua konfigurasi dilakukan melalui variabel environment di file `.env`:
+
+| Variabel                    | Default              | Deskripsi                                         |
+|-----------------------------|----------------------|---------------------------------------------------|
+| `NEURALSEARCH_SECRET_KEY`   | —                    | **Wajib.** String hex 32 byte acak               |
+| `NEURALSEARCH_PORT`         | `8090`               | Port Go API gateway                               |
+| `INDEXER_PORT`              | `8091`               | Port Python indexer                               |
+| `DASHBOARD_PORT`            | `3000`               | Port dashboard web                                |
+| `POSTGRES_PASSWORD`         | —                    | **Wajib.** Password database                      |
+| `EMBEDDING_MODEL`           | `microsoft/codebert-base` | ID model HuggingFace                        |
+| `EMBEDDING_BATCH_SIZE`      | `32`                 | Ukuran batch pengindeksan (kurangi jika OOM)      |
+| `CACHE_TTL_SEARCH`          | `60`                 | TTL cache hasil pencarian dalam detik             |
+| `RATE_LIMIT_DEFAULT`        | `60`                 | Permintaan per menit per API key (default)        |
+| `LOG_LEVEL`                 | `info`               | `debug` \| `info` \| `warn` \| `error`            |
+
+---
+
+### Penggunaan API Key
+
+```bash
+# Buat key baru
+docker compose exec api ./neuralsearch key create --label "ci-pipeline"
+
+# Tampilkan semua key
+docker compose exec api ./neuralsearch key list
+
+# Cabut key
+docker compose exec api ./neuralsearch key revoke ns_live_xxxx
+```
+
+Semua permintaan API memerlukan header:
+```
+Authorization: Bearer <api_key_kamu>
+```
+
+Dokumentasi API lengkap: [`docs/API.md`](docs/API.md)
+
+---
+
+### Kontribusi
+
+Kontribusi sangat disambut.
+
+1. Fork repository ini
+2. Buat branch dari `develop`: `git checkout -b feature/MMDD-deskripsi-fitur`
+3. Buat perubahanmu — ikuti urutan build: schema → API → UI
+4. Jalankan test suite: `make test`
+5. Buka merge request ke branch `develop`
+
+Untuk perubahan besar, silakan buka issue terlebih dahulu untuk mendiskusikan pendekatannya.
+
+---
+
+### Lisensi
+
+MIT — lihat [LICENSE](LICENSE).

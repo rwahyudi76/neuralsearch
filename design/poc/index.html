@@ -1,0 +1,1724 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NeuralSearch — Design System POC</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet" />
+  <style>
+    /* ═══════════════════════════════════════════════════════════
+       DESIGN TOKENS — SINGLE SOURCE OF TRUTH
+       ═══════════════════════════════════════════════════════════ */
+    :root {
+      /* Brand */
+      --ns-primary:        #7B6AF7;
+      --ns-primary-dim:    #5B4CD9;
+      --ns-primary-glow:   rgba(123, 106, 247, 0.25);
+      --ns-accent:         #22D3EE;
+      --ns-accent-dim:     #0EA5E9;
+      --ns-accent-glow:    rgba(34, 211, 238, 0.2);
+
+      /* Backgrounds — dark (default) */
+      --ns-bg:             #0A0C14;
+      --ns-bg-alt:         #0F1221;
+      --ns-surface:        #161929;
+      --ns-surface-high:   #1E2340;
+      --ns-surface-border: #252A52;
+      --ns-code-bg:        #0D0F1C;
+
+      /* Text — dark */
+      --ns-text:           #E8EEFF;
+      --ns-text-secondary: #9BA5CC;
+      --ns-text-muted:     #6B7BA4;
+      --ns-text-code:      #CBE0FF;
+
+      /* Semantic */
+      --ns-success:        #22C55E;
+      --ns-success-bg:     rgba(34, 197, 94, 0.12);
+      --ns-warning:        #F59E0B;
+      --ns-warning-bg:     rgba(245, 158, 11, 0.12);
+      --ns-error:          #EF4444;
+      --ns-error-bg:       rgba(239, 68, 68, 0.12);
+      --ns-info:           #3B82F6;
+      --ns-info-bg:        rgba(59, 130, 246, 0.12);
+
+      /* Typography */
+      --font-display:  'Space Grotesk', system-ui, sans-serif;
+      --font-ui:       'Inter', system-ui, sans-serif;
+      --font-mono:     'JetBrains Mono', 'Fira Code', monospace;
+
+      /* Spacing */
+      --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px;
+      --sp-5: 24px; --sp-6: 32px; --sp-7: 48px; --sp-8: 64px;
+
+      /* Radius */
+      --r-sm: 4px; --r-md: 8px; --r-lg: 12px; --r-xl: 16px; --r-2xl: 24px;
+
+      /* Shadows */
+      --shadow-sm: 0 1px 3px rgba(0,0,0,0.4);
+      --shadow:    0 4px 16px rgba(0,0,0,0.5);
+      --shadow-lg: 0 8px 40px rgba(0,0,0,0.6);
+      --shadow-glow: 0 0 24px var(--ns-primary-glow);
+      --shadow-accent: 0 0 20px var(--ns-accent-glow);
+
+      /* Transitions */
+      --ease: cubic-bezier(0.16, 1, 0.3, 1);
+      --t-fast: 120ms var(--ease);
+      --t-mid:  220ms var(--ease);
+      --t-slow: 400ms var(--ease);
+    }
+
+    /* Light mode overrides */
+    [data-theme="light"] {
+      --ns-bg:             #F4F5FF;
+      --ns-bg-alt:         #EAEBFF;
+      --ns-surface:        #FFFFFF;
+      --ns-surface-high:   #F0F1FF;
+      --ns-surface-border: #D4D6F0;
+      --ns-code-bg:        #1E2040;
+      --ns-text:           #0F1030;
+      --ns-text-secondary: #4A5380;
+      --ns-text-muted:     #8890BB;
+      --ns-text-code:      #CBE0FF;
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       RESET + BASE
+       ═══════════════════════════════════════════════════════════ */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { font-size: 16px; scroll-behavior: smooth; }
+    body {
+      font-family: var(--font-ui);
+      background: var(--ns-bg);
+      color: var(--ns-text);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      transition: background var(--t-slow), color var(--t-slow);
+    }
+    a { color: var(--ns-accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    ::selection { background: var(--ns-primary-glow); color: var(--ns-text); }
+
+    /* ═══════════════════════════════════════════════════════════
+       LAYOUT
+       ═══════════════════════════════════════════════════════════ */
+    .app { display: flex; min-height: 100vh; }
+    .sidebar {
+      width: 240px;
+      flex-shrink: 0;
+      background: var(--ns-surface);
+      border-right: 1px solid var(--ns-surface-border);
+      display: flex;
+      flex-direction: column;
+      position: fixed;
+      top: 0; left: 0; bottom: 0;
+      z-index: 100;
+      transition: background var(--t-slow), border-color var(--t-slow);
+    }
+    .main-content {
+      flex: 1;
+      margin-left: 240px;
+      min-height: 100vh;
+      background: var(--ns-bg);
+      transition: background var(--t-slow);
+    }
+    .content-area {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: var(--sp-8) var(--sp-6);
+    }
+    @media (max-width: 768px) {
+      .sidebar { transform: translateX(-100%); transition: transform var(--t-mid); }
+      .sidebar.open { transform: translateX(0); }
+      .main-content { margin-left: 0; }
+      .content-area { padding: var(--sp-5) var(--sp-4); }
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       SIDEBAR NAVIGATION
+       ═══════════════════════════════════════════════════════════ */
+    .sidebar-logo {
+      padding: var(--sp-5) var(--sp-5) var(--sp-4);
+      border-bottom: 1px solid var(--ns-surface-border);
+    }
+    .logo-mark {
+      display: flex;
+      align-items: center;
+      gap: var(--sp-3);
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 1.2rem;
+      color: var(--ns-text);
+    }
+    .logo-icon {
+      width: 32px; height: 32px;
+      background: linear-gradient(135deg, var(--ns-primary), var(--ns-accent));
+      border-radius: var(--r-md);
+      display: grid;
+      place-items: center;
+      font-size: 16px;
+      box-shadow: var(--shadow-glow);
+    }
+    .logo-text span { color: var(--ns-accent); }
+
+    .sidebar-nav {
+      flex: 1;
+      padding: var(--sp-3) var(--sp-3);
+      overflow-y: auto;
+    }
+    .nav-section-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--ns-text-muted);
+      padding: var(--sp-3) var(--sp-3) var(--sp-2);
+      margin-top: var(--sp-2);
+    }
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: var(--sp-3);
+      padding: 9px var(--sp-3);
+      border-radius: var(--r-md);
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--ns-text-secondary);
+      transition: background var(--t-fast), color var(--t-fast);
+      user-select: none;
+    }
+    .nav-item:hover {
+      background: var(--ns-surface-high);
+      color: var(--ns-text);
+    }
+    .nav-item.active {
+      background: linear-gradient(90deg, var(--ns-primary-glow), transparent);
+      color: var(--ns-primary);
+      border-left: 2px solid var(--ns-primary);
+    }
+    .nav-item .nav-icon {
+      width: 18px; height: 18px;
+      flex-shrink: 0;
+      opacity: 0.8;
+    }
+    .nav-item .nav-badge {
+      margin-left: auto;
+      background: var(--ns-primary);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 1px 7px;
+      border-radius: 100px;
+    }
+    .nav-item.active .nav-badge { background: var(--ns-primary-dim); }
+
+    .sidebar-footer {
+      padding: var(--sp-4) var(--sp-5);
+      border-top: 1px solid var(--ns-surface-border);
+      font-size: 12px;
+      color: var(--ns-text-muted);
+    }
+    .sidebar-footer .version {
+      font-family: var(--font-mono);
+      color: var(--ns-text-muted);
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       TOP BAR
+       ═══════════════════════════════════════════════════════════ */
+    .topbar {
+      display: flex;
+      align-items: center;
+      gap: var(--sp-4);
+      padding: var(--sp-4) var(--sp-6);
+      background: var(--ns-bg);
+      border-bottom: 1px solid var(--ns-surface-border);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      backdrop-filter: blur(12px);
+      transition: background var(--t-slow), border-color var(--t-slow);
+    }
+    .hamburger-btn {
+      display: none;
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: var(--ns-text);
+      padding: var(--sp-2);
+    }
+    @media (max-width: 768px) { .hamburger-btn { display: block; } }
+    .topbar-title {
+      font-family: var(--font-display);
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: var(--ns-text);
+    }
+    .topbar-actions { margin-left: auto; display: flex; align-items: center; gap: var(--sp-3); }
+    .theme-toggle {
+      background: var(--ns-surface);
+      border: 1px solid var(--ns-surface-border);
+      border-radius: var(--r-md);
+      cursor: pointer;
+      padding: 7px 10px;
+      color: var(--ns-text-secondary);
+      font-size: 16px;
+      line-height: 1;
+      transition: background var(--t-fast), color var(--t-fast);
+    }
+    .theme-toggle:hover { background: var(--ns-surface-high); color: var(--ns-text); }
+
+    /* ═══════════════════════════════════════════════════════════
+       HERO SEARCH BAR
+       ═══════════════════════════════════════════════════════════ */
+    .search-hero {
+      padding: var(--sp-7) 0 var(--sp-6);
+    }
+    .search-hero-label {
+      font-size: 13px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--ns-accent);
+      margin-bottom: var(--sp-3);
+    }
+    .search-hero h1 {
+      font-family: var(--font-display);
+      font-size: clamp(2rem, 4vw, 3rem);
+      font-weight: 700;
+      line-height: 1.1;
+      color: var(--ns-text);
+      margin-bottom: var(--sp-5);
+    }
+    .search-hero h1 .gradient-text {
+      background: linear-gradient(135deg, var(--ns-primary) 0%, var(--ns-accent) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .search-bar-wrap {
+      position: relative;
+      margin-bottom: var(--sp-4);
+    }
+    .search-bar {
+      width: 100%;
+      background: var(--ns-surface);
+      border: 1.5px solid var(--ns-surface-border);
+      border-radius: var(--r-xl);
+      padding: 18px 56px 18px 56px;
+      font-family: var(--font-ui);
+      font-size: 1.05rem;
+      color: var(--ns-text);
+      outline: none;
+      transition: border-color var(--t-fast), box-shadow var(--t-fast);
+    }
+    .search-bar::placeholder { color: var(--ns-text-muted); }
+    .search-bar:focus {
+      border-color: var(--ns-primary);
+      box-shadow: 0 0 0 3px var(--ns-primary-glow), var(--shadow);
+    }
+    .search-icon {
+      position: absolute;
+      left: 20px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--ns-text-muted);
+      pointer-events: none;
+    }
+    .search-bar:focus ~ .search-icon-inner { color: var(--ns-primary); }
+    .search-kbd {
+      position: absolute;
+      right: 18px;
+      top: 50%;
+      transform: translateY(-50%);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      color: var(--ns-text-muted);
+      font-size: 12px;
+      font-family: var(--font-mono);
+    }
+    .kbd {
+      background: var(--ns-surface-high);
+      border: 1px solid var(--ns-surface-border);
+      border-radius: 4px;
+      padding: 2px 6px;
+      font-size: 11px;
+      color: var(--ns-text-secondary);
+    }
+
+    .search-filters {
+      display: flex;
+      align-items: center;
+      gap: var(--sp-2);
+      flex-wrap: wrap;
+    }
+    .filter-label { font-size: 13px; color: var(--ns-text-muted); margin-right: var(--sp-1); }
+    .filter-chip {
+      background: var(--ns-surface);
+      border: 1px solid var(--ns-surface-border);
+      border-radius: 100px;
+      padding: 5px 14px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ns-text-secondary);
+      cursor: pointer;
+      transition: all var(--t-fast);
+      user-select: none;
+    }
+    .filter-chip:hover {
+      border-color: var(--ns-primary);
+      color: var(--ns-text);
+      background: var(--ns-surface-high);
+    }
+    .filter-chip.active {
+      background: var(--ns-primary);
+      border-color: var(--ns-primary);
+      color: #fff;
+      box-shadow: 0 2px 8px var(--ns-primary-glow);
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       SEARCH RESULT CARD
+       ═══════════════════════════════════════════════════════════ */
+    .results-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: var(--sp-4);
+    }
+    .results-count {
+      font-size: 13px;
+      color: var(--ns-text-muted);
+    }
+    .results-count strong { color: var(--ns-text); }
+    .results-sort {
+      display: flex;
+      align-items: center;
+      gap: var(--sp-2);
+      font-size: 13px;
+      color: var(--ns-text-muted);
+    }
+
+    .result-card {
+      background: var(--ns-surface);
+      border: 1px solid var(--ns-surface-border);
+      border-radius: var(--r-lg);
+      margin-bottom: var(--sp-4);
+      overflow: hidden;
+      transition: border-color var(--t-fast), box-shadow var(--t-fast), transform var(--t-fast);
+      cursor: pointer;
+    }
+    .result-card:hover {
+      border-color: var(--ns-primary);
+      box-shadow: var(--shadow), inset 0 0 0 1px var(--ns-primary-glow);
+      transform: translateY(-1px);
+    }
+    .result-card-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      padding: var(--sp-4) var(--sp-5);
+      gap: var(--sp-3);
+    }
+    .result-card-meta {
+      display: flex;
+      align-items: center;
+      gap: var(--sp-2);
+      flex-wrap: wrap;
+      flex: 1;
+    }
+    .lang-badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: var(--r-sm);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .lang-badge.go     { background: rgba(0,173,216,0.15); color: #00ADD8; }
+    .lang-badge.python { background: rgba(55,118,171,0.15); color: #3776AB; }
+    .lang-badge.js     { background: rgba(240,219,79,0.15); color: #F0DB4F; }
+    .lang-badge.ts     { background: rgba(0,122,204,0.15);  color: #007ACC; }
+    .lang-badge.rust   { background: rgba(206,74,28,0.15);  color: #CE4A1C; }
+    .lang-badge.java   { background: rgba(234,97,47,0.15);  color: #EA612F; }
+
+    .result-path {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ns-text-muted);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .result-path .dir { color: var(--ns-text-secondary); }
+    .result-path .file { color: var(--ns-accent); font-weight: 500; }
+    .result-line-num {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ns-text-muted);
+      background: var(--ns-surface-high);
+      padding: 2px 7px;
+      border-radius: var(--r-sm);
+    }
+
+    .result-card-score {
+      display: flex;
+      align-items: center;
+      gap: var(--sp-2);
+      flex-shrink: 0;
+    }
+    .score-bar {
+      width: 48px; height: 4px;
+      background: var(--ns-surface-high);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .score-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--ns-primary), var(--ns-accent));
+      border-radius: 2px;
+      transition: width var(--t-slow);
+    }
+    .score-label {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ns-text-muted);
+      width: 34px;
+      text-align: right;
+    }
+
+    .result-function {
+      padding: 0 var(--sp-5) var(--sp-3);
+      font-family: var(--font-display);
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--ns-text);
+    }
+    .result-function code {
+      font-family: var(--font-mono);
+      color: var(--ns-primary);
+      font-size: 0.95rem;
+    }
+
+    .code-preview {
+      margin: 0 var(--sp-5) var(--sp-5);
+      background: var(--ns-code-bg);
+      border: 1px solid var(--ns-surface-border);
+      border-radius: var(--r-md);
+      overflow: hidden;
+    }
+    .code-preview-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px var(--sp-4);
+      background: rgba(255,255,255,0.03);
+      border-bottom: 1px solid var(--ns-surface-border);
+      font-size: 12px;
+    }
+    .code-preview-header .code-file {
+      font-family: var(--font-mono);
+      color: var(--ns-text-muted);
+    }
+    .copy-btn {
+      background: none;
+      border: 1px solid var(--ns-surface-border);
+      border-radius: var(--r-sm);
+      padding: 3px 8px;
+      font-size: 11px;
+      font-family: var(--font-ui);
+      color: var(--ns-text-muted);
+      cursor: pointer;
+      transition: all var(--t-fast);
+    }
+    .copy-btn:hover {
+      background: var(--ns-surface-high);
+      color: var(--ns-text);
+      border-color: var(--ns-primary);
+    }
+    .code-block {
+      padding: var(--sp-4);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.7;
+      overflow-x: auto;
+      counter-reset: line;
+    }
+    .code-line {
+      display: flex;
+      gap: var(--sp-4);
+    }
+    .code-line-num {
+      color: var(--ns-text-muted);
+      user-select: none;
+      min-width: 24px;
+      text-align: right;
+      flex-shrink: 0;
+      opacity: 0.5;
+    }
+    .code-line-content { flex: 1; }
+    .code-line.highlight {
+      background: rgba(123,106,247,0.12);
+      border-left: 2px solid var(--ns-primary);
+      margin: 0 calc(-1 * var(--sp-4));
+      padding: 0 var(--sp-4);
+    }
+    .code-line.highlight .code-line-num { opacity: 1; color: var(--ns-primary); }
+
+    /* Syntax color tokens */
+    .kw   { color: #C792EA; }  /* keyword: func, const, if */
+    .fn   { color: #82AAFF; }  /* function name */
+    .str  { color: #C3E88D; }  /* string */
+    .num  { color: #F78C6C; }  /* number */
+    .cmt  { color: #546E7A; font-style: italic; }  /* comment */
+    .typ  { color: #FFCB6B; }  /* type */
+    .op   { color: #89DDFF; }  /* operator */
+    .var  { color: var(--ns-text-code); } /* variable */
+    .pkg  { color: #DECB6B; }  /* package/import */
+    .hl   { color: var(--ns-accent); font-weight: 700; } /* search match highlight */
+
+    /* ═══════════════════════════════════════════════════════════
+       STATUS BADGES
+       ═══════════════════════════════════════════════════════════ */
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 100px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .status-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .status-badge.indexed {
+      background: var(--ns-success-bg);
+      color: var(--ns-success);
+      border: 1px solid rgba(34,197,94,0.3);
+    }
+    .status-dot.indexed { background: var(--ns-success); }
+
+    .status-badge.indexing {
+      background: var(--ns-warning-bg);
+      color: var(--ns-warning);
+      border: 1px solid rgba(245,158,11,0.3);
+    }
+    .status-dot.indexing {
+      background: var(--ns-warning);
+      animation: pulse-dot 1.2s ease-in-out infinite;
+    }
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(0.7); }
+    }
+
+    .status-badge.error {
+      background: var(--ns-error-bg);
+      color: var(--ns-error);
+      border: 1px solid rgba(239,68,68,0.3);
+    }
+    .status-dot.error { background: var(--ns-error); }
+
+    .status-badge.not-indexed {
+      background: var(--ns-surface-high);
+      color: var(--ns-text-muted);
+      border: 1px solid var(--ns-surface-border);
+    }
+    .status-dot.not-indexed { background: var(--ns-text-muted); }
+
+    /* ═══════════════════════════════════════════════════════════
+       INDEXING PROGRESS BAR
+       ═══════════════════════════════════════════════════════════ */
+    .progress-card {
+      background: var(--ns-surface);
+      border: 1px solid var(--ns-surface-border);
+      border-radius: var(--r-lg);
+      padding: var(--sp-5);
+      margin-bottom: var(--sp-4);
+    }
+    .progress-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: var(--sp-3);
+    }
+    .progress-title {
+      font-weight: 600;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      gap: var(--sp-2);
+    }
+    .progress-stat {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: var(--ns-text-muted);
+    }
+    .progress-stat strong { color: var(--ns-warning); }
+    .progress-bar-wrap {
+      height: 6px;
+      background: var(--ns-surface-high);
+      border-radius: 3px;
+      overflow: hidden;
+      margin-bottom: var(--sp-3);
+    }
+    .progress-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--ns-primary), var(--ns-accent));
+      border-radius: 3px;
+      transition: width 0.4s var(--ease);
+      position: relative;
+      overflow: hidden;
+    }
+    .progress-bar-fill::after {
+      content: '';
+      position: absolute;
+      top: 0; left: -100%; right: 0; bottom: 0;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+      animation: shimmer 1.5s infinite;
+    }
+    @keyframes shimmer {
+      0% { left: -100%; }
+      100% { left: 100%; }
+    }
+    .progress-current-file {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ns-text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       SETTINGS PANEL
+       ═══════════════════════════════════════════════════════════ */
+    .settings-panel {
+      background: var(--ns-surface);
+      border: 1px solid var(--ns-surface-border);
+      border-radius: var(--r-lg);
+      overflow: hidden;
+    }
+    .settings-section {
+      padding: var(--sp-5);
+      border-bottom: 1px solid var(--ns-surface-border);
+    }
+    .settings-section:last-child { border-bottom: none; }
+    .settings-section-title {
+      font-family: var(--font-display);
+      font-size: 13px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--ns-text-muted);
+      margin-bottom: var(--sp-4);
+    }
+    .settings-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: var(--sp-4);
+    }
+    .settings-row:last-child { margin-bottom: 0; }
+    .settings-label {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--ns-text);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .settings-hint {
+      font-size: 12px;
+      color: var(--ns-text-muted);
+      font-weight: 400;
+    }
+
+    .ns-input {
+      background: var(--ns-bg-alt);
+      border: 1.5px solid var(--ns-surface-border);
+      border-radius: var(--r-md);
+      padding: 8px 12px;
+      font-family: var(--font-ui);
+      font-size: 14px;
+      color: var(--ns-text);
+      outline: none;
+      transition: border-color var(--t-fast), box-shadow var(--t-fast);
+      min-width: 200px;
+    }
+    .ns-input::placeholder { color: var(--ns-text-muted); }
+    .ns-input:focus {
+      border-color: var(--ns-primary);
+      box-shadow: 0 0 0 3px var(--ns-primary-glow);
+    }
+
+    .ns-select {
+      background: var(--ns-bg-alt);
+      border: 1.5px solid var(--ns-surface-border);
+      border-radius: var(--r-md);
+      padding: 8px 32px 8px 12px;
+      font-family: var(--font-ui);
+      font-size: 14px;
+      color: var(--ns-text);
+      outline: none;
+      cursor: pointer;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236B7BA4' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+      transition: border-color var(--t-fast);
+      min-width: 200px;
+    }
+    .ns-select:focus { border-color: var(--ns-primary); outline: none; }
+
+    /* Toggle switch */
+    .toggle-wrap {
+      position: relative;
+      width: 44px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+    .toggle-wrap input { opacity: 0; width: 0; height: 0; position: absolute; }
+    .toggle-slider {
+      position: absolute;
+      inset: 0;
+      background: var(--ns-surface-high);
+      border-radius: 24px;
+      border: 1px solid var(--ns-surface-border);
+      cursor: pointer;
+      transition: background var(--t-fast), border-color var(--t-fast);
+    }
+    .toggle-slider::before {
+      content: '';
+      position: absolute;
+      width: 18px; height: 18px;
+      left: 2px; top: 2px;
+      background: var(--ns-text-muted);
+      border-radius: 50%;
+      transition: transform var(--t-fast), background var(--t-fast);
+    }
+    .toggle-wrap input:checked + .toggle-slider { background: var(--ns-primary); border-color: var(--ns-primary); }
+    .toggle-wrap input:checked + .toggle-slider::before { transform: translateX(20px); background: #fff; }
+
+    /* ═══════════════════════════════════════════════════════════
+       BUTTONS
+       ═══════════════════════════════════════════════════════════ */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 18px;
+      border-radius: var(--r-md);
+      font-family: var(--font-ui);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: all var(--t-fast);
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .btn-primary {
+      background: var(--ns-primary);
+      color: #fff;
+      box-shadow: 0 2px 8px var(--ns-primary-glow);
+    }
+    .btn-primary:hover {
+      background: var(--ns-primary-dim);
+      box-shadow: 0 4px 16px var(--ns-primary-glow);
+      transform: translateY(-1px);
+    }
+    .btn-secondary {
+      background: var(--ns-surface-high);
+      color: var(--ns-text);
+      border: 1px solid var(--ns-surface-border);
+    }
+    .btn-secondary:hover {
+      background: var(--ns-surface-border);
+      border-color: var(--ns-primary);
+    }
+    .btn-ghost {
+      background: transparent;
+      color: var(--ns-text-secondary);
+      border: 1px solid var(--ns-surface-border);
+    }
+    .btn-ghost:hover { background: var(--ns-surface); color: var(--ns-text); }
+    .btn-danger {
+      background: var(--ns-error-bg);
+      color: var(--ns-error);
+      border: 1px solid rgba(239,68,68,0.3);
+    }
+    .btn-danger:hover { background: var(--ns-error); color: #fff; }
+    .btn-sm { padding: 6px 12px; font-size: 13px; }
+    .btn-lg { padding: 13px 28px; font-size: 16px; border-radius: var(--r-xl); }
+    .btn-icon { padding: 9px; }
+
+    /* ═══════════════════════════════════════════════════════════
+       EMPTY STATE
+       ═══════════════════════════════════════════════════════════ */
+    .empty-state {
+      text-align: center;
+      padding: var(--sp-8) var(--sp-5);
+      color: var(--ns-text-muted);
+    }
+    .empty-state-icon {
+      font-size: 56px;
+      margin-bottom: var(--sp-4);
+      opacity: 0.4;
+    }
+    .empty-state h3 {
+      font-family: var(--font-display);
+      font-size: 1.2rem;
+      font-weight: 600;
+      color: var(--ns-text-secondary);
+      margin-bottom: var(--sp-2);
+    }
+    .empty-state p {
+      font-size: 14px;
+      max-width: 320px;
+      margin: 0 auto var(--sp-5);
+      line-height: 1.6;
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       SKELETON LOADER
+       ═══════════════════════════════════════════════════════════ */
+    .skeleton {
+      background: linear-gradient(90deg,
+        var(--ns-surface) 0%,
+        var(--ns-surface-high) 50%,
+        var(--ns-surface) 100%);
+      background-size: 200% 100%;
+      animation: skeleton-wave 1.5s ease-in-out infinite;
+      border-radius: var(--r-md);
+    }
+    @keyframes skeleton-wave {
+      0%   { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+    .skeleton-card {
+      background: var(--ns-surface);
+      border: 1px solid var(--ns-surface-border);
+      border-radius: var(--r-lg);
+      padding: var(--sp-5);
+      margin-bottom: var(--sp-4);
+    }
+    .skeleton-line {
+      height: 12px;
+      margin-bottom: 10px;
+    }
+    .skeleton-code {
+      height: 90px;
+      border-radius: var(--r-md);
+      margin-top: var(--sp-3);
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       WORKSPACE CARDS (Index Manager)
+       ═══════════════════════════════════════════════════════════ */
+    .workspace-card {
+      background: var(--ns-surface);
+      border: 1px solid var(--ns-surface-border);
+      border-radius: var(--r-lg);
+      padding: var(--sp-4) var(--sp-5);
+      display: flex;
+      align-items: center;
+      gap: var(--sp-4);
+      margin-bottom: var(--sp-3);
+      transition: border-color var(--t-fast);
+    }
+    .workspace-card:hover { border-color: var(--ns-primary); }
+    .workspace-icon {
+      width: 40px; height: 40px;
+      background: linear-gradient(135deg, var(--ns-primary-glow), var(--ns-accent-glow));
+      border: 1px solid var(--ns-surface-border);
+      border-radius: var(--r-md);
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+    .workspace-info { flex: 1; min-width: 0; }
+    .workspace-path {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: var(--ns-text);
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 3px;
+    }
+    .workspace-stats {
+      display: flex;
+      gap: var(--sp-3);
+      font-size: 12px;
+      color: var(--ns-text-muted);
+    }
+    .workspace-stats span strong { color: var(--ns-text-secondary); }
+    .workspace-actions {
+      display: flex;
+      gap: var(--sp-2);
+      flex-shrink: 0;
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       TYPOGRAPHY SHOWCASE
+       ═══════════════════════════════════════════════════════════ */
+    .type-scale-row {
+      display: flex;
+      align-items: baseline;
+      gap: var(--sp-5);
+      padding: var(--sp-3) 0;
+      border-bottom: 1px solid var(--ns-surface-border);
+    }
+    .type-scale-row:last-child { border-bottom: none; }
+    .type-meta {
+      width: 140px;
+      flex-shrink: 0;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ns-text-muted);
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       SECTION HEADERS
+       ═══════════════════════════════════════════════════════════ */
+    .section-header {
+      margin-bottom: var(--sp-5);
+      padding-bottom: var(--sp-4);
+      border-bottom: 1px solid var(--ns-surface-border);
+    }
+    .section-eyebrow {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--ns-accent);
+      margin-bottom: var(--sp-2);
+    }
+    .section-title {
+      font-family: var(--font-display);
+      font-size: 1.75rem;
+      font-weight: 700;
+      color: var(--ns-text);
+      margin-bottom: var(--sp-2);
+    }
+    .section-desc {
+      font-size: 14px;
+      color: var(--ns-text-secondary);
+      max-width: 560px;
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       DIVIDER
+       ═══════════════════════════════════════════════════════════ */
+    .divider {
+      border: none;
+      border-top: 1px solid var(--ns-surface-border);
+      margin: var(--sp-7) 0;
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       POC-SPECIFIC: section labels
+       ═══════════════════════════════════════════════════════════ */
+    .poc-section {
+      margin-bottom: var(--sp-8);
+    }
+    .poc-section-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--ns-text-muted);
+      background: var(--ns-surface);
+      border: 1px solid var(--ns-surface-border);
+      border-radius: 100px;
+      padding: 4px 12px;
+      margin-bottom: var(--sp-4);
+    }
+    .poc-section-label::before {
+      content: '';
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--ns-accent);
+    }
+    .poc-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--sp-4);
+    }
+    .poc-grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: var(--sp-3);
+    }
+    @media (max-width: 640px) {
+      .poc-grid-2 { grid-template-columns: 1fr; }
+      .poc-grid-4 { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    /* Color swatch */
+    .color-swatch {
+      border-radius: var(--r-md);
+      overflow: hidden;
+      border: 1px solid var(--ns-surface-border);
+    }
+    .swatch-preview {
+      height: 60px;
+    }
+    .swatch-info {
+      padding: 8px 10px;
+      background: var(--ns-surface);
+    }
+    .swatch-name { font-size: 12px; font-weight: 600; color: var(--ns-text); }
+    .swatch-hex  { font-family: var(--font-mono); font-size: 11px; color: var(--ns-text-muted); }
+
+    /* Neural animation background for hero */
+    .neural-bg {
+      position: relative;
+      overflow: hidden;
+    }
+    .neural-bg::before {
+      content: '';
+      position: absolute;
+      inset: -50%;
+      background:
+        radial-gradient(ellipse 60% 40% at 20% 30%, rgba(123,106,247,0.12) 0%, transparent 70%),
+        radial-gradient(ellipse 50% 60% at 80% 70%, rgba(34,211,238,0.08) 0%, transparent 70%);
+      pointer-events: none;
+      animation: neural-pulse 8s ease-in-out infinite;
+    }
+    @keyframes neural-pulse {
+      0%, 100% { opacity: 0.6; transform: scale(1); }
+      50% { opacity: 1; transform: scale(1.05); }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ── SIDEBAR ─────────────────────────────────────────────── -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-mark">
+        <div class="logo-icon">⚡</div>
+        <span>Neural<span style="color:var(--ns-accent)">Search</span></span>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav">
+      <div class="nav-section-label">Search</div>
+      <div class="nav-item active">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        Semantic Search
+        <span class="nav-badge">New</span>
+      </div>
+      <div class="nav-item">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+        Collections
+      </div>
+      <div class="nav-item">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z"/></svg>
+        Code Graph
+        <span class="nav-badge" style="background:var(--ns-accent);color:#0A0C14">Soon</span>
+      </div>
+
+      <div class="nav-section-label">Workspaces</div>
+      <div class="nav-item">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+        Index Manager
+      </div>
+      <div class="nav-item">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14"/></svg>
+        Index Status
+      </div>
+
+      <div class="nav-section-label">System</div>
+      <div class="nav-item">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"/></svg>
+        Settings
+      </div>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <div style="font-weight:600;font-size:12px;color:var(--ns-text-secondary)">v0.1.0-beta</div>
+          <div class="version">3 workspaces</div>
+        </div>
+        <span class="status-badge indexed" style="font-size:11px;">
+          <span class="status-dot indexed"></span>
+          Online
+        </span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ── MAIN CONTENT ─────────────────────────────────────────── -->
+  <div class="main-content">
+
+    <!-- Top bar -->
+    <div class="topbar">
+      <button class="hamburger-btn" onclick="document.getElementById('sidebar').classList.toggle('open')" aria-label="Toggle menu">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
+      </button>
+      <div class="topbar-title">Semantic Code Search</div>
+      <div class="topbar-actions">
+        <span class="status-badge indexing" style="font-size:12px;">
+          <span class="status-dot indexing"></span>
+          Indexing /src/api...
+        </span>
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle theme" title="Toggle dark/light mode">🌙</button>
+      </div>
+    </div>
+
+    <div class="content-area">
+
+      <!-- ── HERO SEARCH ─────────────────────────────────────── -->
+      <div class="poc-section neural-bg">
+        <div class="poc-section-label">Component: Hero Search Bar</div>
+
+        <div class="search-hero">
+          <div class="search-hero-label">⚡ Neural Code Search</div>
+          <h1>Find code by <span class="gradient-text">what it does,</span><br/>not what it says.</h1>
+
+          <div class="search-bar-wrap">
+            <svg class="search-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+            </svg>
+            <input
+              class="search-bar"
+              type="text"
+              placeholder='Try: "find function that validates JWT token" or "where do we handle Redis errors"'
+              id="searchInput"
+              autocomplete="off"
+            />
+            <div class="search-kbd">
+              <span class="kbd">⌘</span>
+              <span class="kbd">⇧</span>
+              <span class="kbd">F</span>
+            </div>
+          </div>
+
+          <div class="search-filters">
+            <span class="filter-label">Language:</span>
+            <div class="filter-chip active" onclick="toggleFilter(this)">All</div>
+            <div class="filter-chip" onclick="toggleFilter(this)">Go</div>
+            <div class="filter-chip" onclick="toggleFilter(this)">Python</div>
+            <div class="filter-chip" onclick="toggleFilter(this)">TypeScript</div>
+            <div class="filter-chip" onclick="toggleFilter(this)">Rust</div>
+            <div class="filter-chip" onclick="toggleFilter(this)">Java</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── STATUS BADGES ───────────────────────────────────── -->
+      <div class="poc-section">
+        <div class="poc-section-label">Component: Status Badges</div>
+
+        <div style="display:flex;gap:var(--sp-3);flex-wrap:wrap;align-items:center;padding:var(--sp-4);background:var(--ns-surface);border-radius:var(--r-lg);border:1px solid var(--ns-surface-border);">
+          <span class="status-badge indexed">
+            <span class="status-dot indexed"></span>
+            Indexed
+          </span>
+          <span class="status-badge indexing">
+            <span class="status-dot indexing"></span>
+            Indexing 63%
+          </span>
+          <span class="status-badge error">
+            <span class="status-dot error"></span>
+            Index Error
+          </span>
+          <span class="status-badge not-indexed">
+            <span class="status-dot not-indexed"></span>
+            Not Indexed
+          </span>
+        </div>
+      </div>
+
+      <!-- ── INDEXING PROGRESS ────────────────────────────────── -->
+      <div class="poc-section">
+        <div class="poc-section-label">Component: Indexing Progress</div>
+
+        <div class="progress-card">
+          <div class="progress-header">
+            <div class="progress-title">
+              <span class="status-badge indexing" style="font-size:11px;padding:3px 8px;">
+                <span class="status-dot indexing"></span>
+                Indexing
+              </span>
+              /home/user/projects/neuralsearch
+            </div>
+            <div class="progress-stat"><strong>2,847</strong> / 4,521 functions</div>
+          </div>
+          <div class="progress-bar-wrap">
+            <div class="progress-bar-fill" style="width:63%"></div>
+          </div>
+          <div class="progress-current-file">📄 indexer/parsers/go_parser.py — extracting AST function nodes...</div>
+        </div>
+      </div>
+
+      <!-- ── SEARCH RESULTS ──────────────────────────────────── -->
+      <div class="poc-section" id="resultsSection">
+        <div class="poc-section-label">Component: Search Result Cards</div>
+
+        <div class="results-header">
+          <div class="results-count"><strong>4</strong> results for "validate JWT token" in 38ms</div>
+          <div class="results-sort">
+            Sort: <select class="ns-select" style="min-width:120px;padding:5px 28px 5px 8px;font-size:12px;">
+              <option>Relevance</option>
+              <option>File path</option>
+              <option>Line number</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Result card 1 — Go -->
+        <div class="result-card">
+          <div class="result-card-header">
+            <div class="result-card-meta">
+              <span class="lang-badge go">Go</span>
+              <span class="result-path">
+                <span class="dir">internal/middleware/</span><span class="file">auth.go</span>
+              </span>
+              <span class="result-line-num">:42</span>
+            </div>
+            <div class="result-card-score">
+              <div class="score-bar"><div class="score-fill" style="width:96%"></div></div>
+              <div class="score-label">0.96</div>
+            </div>
+          </div>
+          <div class="result-function"><code>ValidateJWTToken</code>(token string, secret []byte) (*Claims, error)</div>
+          <div class="code-preview">
+            <div class="code-preview-header">
+              <span class="code-file">internal/middleware/auth.go</span>
+              <button class="copy-btn" onclick="this.textContent='Copied!'">Copy</button>
+            </div>
+            <div class="code-block">
+              <div class="code-line"><span class="code-line-num">42</span><span class="code-line-content"><span class="kw">func</span> <span class="fn hl">ValidateJWTToken</span>(<span class="var">token</span> <span class="typ">string</span>, <span class="var">secret</span> []<span class="typ">byte</span>) (*<span class="typ">Claims</span>, <span class="typ">error</span>) {</span></div>
+              <div class="code-line highlight"><span class="code-line-num">43</span><span class="code-line-content">&nbsp;&nbsp;<span class="var">parsed</span>, <span class="var">err</span> <span class="op">:=</span> <span class="pkg">jwt</span>.<span class="fn">ParseWithClaims</span>(<span class="var">token</span>, &<span class="typ">Claims</span>{}, <span class="kw">func</span>(<span class="var">t</span> *<span class="pkg">jwt</span>.<span class="typ">Token</span>) (<span class="kw">interface</span>{}, <span class="typ">error</span>) {</span></div>
+              <div class="code-line"><span class="code-line-num">44</span><span class="code-line-content">&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">if</span> _, <span class="var">ok</span> <span class="op">:=</span> <span class="var">t</span>.<span class="var">Method</span>.(<span class="op">*</span><span class="pkg">jwt</span>.<span class="typ">SigningMethodHMAC</span>); !<span class="var">ok</span> {</span></div>
+              <div class="code-line"><span class="code-line-num">45</span><span class="code-line-content">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">return</span> <span class="kw">nil</span>, <span class="pkg">fmt</span>.<span class="fn">Errorf</span>(<span class="str">"unexpected signing method: %v"</span>, <span class="var">t</span>.<span class="var">Header</span>[<span class="str">"alg"</span>])</span></div>
+              <div class="code-line"><span class="code-line-num">46</span><span class="code-line-content">&nbsp;&nbsp;&nbsp;&nbsp;}</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Result card 2 — Python -->
+        <div class="result-card">
+          <div class="result-card-header">
+            <div class="result-card-meta">
+              <span class="lang-badge python">Python</span>
+              <span class="result-path">
+                <span class="dir">dashboard/routers/</span><span class="file">auth.py</span>
+              </span>
+              <span class="result-line-num">:88</span>
+            </div>
+            <div class="result-card-score">
+              <div class="score-bar"><div class="score-fill" style="width:89%"></div></div>
+              <div class="score-label">0.89</div>
+            </div>
+          </div>
+          <div class="result-function"><code>verify_access_token</code>(token: str, db: AsyncSession) → TokenPayload</div>
+          <div class="code-preview">
+            <div class="code-preview-header">
+              <span class="code-file">dashboard/routers/auth.py</span>
+              <button class="copy-btn" onclick="this.textContent='Copied!'">Copy</button>
+            </div>
+            <div class="code-block">
+              <div class="code-line"><span class="code-line-num">88</span><span class="code-line-content"><span class="kw">async def</span> <span class="fn hl">verify_access_token</span>(<span class="var">token</span>: <span class="typ">str</span>, <span class="var">db</span>: <span class="typ">AsyncSession</span>) -> <span class="typ">TokenPayload</span>:</span></div>
+              <div class="code-line"><span class="code-line-num">89</span><span class="code-line-content">&nbsp;&nbsp;&nbsp;&nbsp;<span class="cmt">"""Decode and validate JWT. Raises 401 on invalid/expired token."""</span></span></div>
+              <div class="code-line highlight"><span class="code-line-num">90</span><span class="code-line-content">&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">try</span>:</span></div>
+              <div class="code-line"><span class="code-line-num">91</span><span class="code-line-content">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="var">payload</span> = <span class="pkg">jwt</span>.<span class="fn">decode</span>(<span class="var">token</span>, <span class="var">settings</span>.<span class="var">SECRET_KEY</span>, algorithms=[<span class="str">"HS256"</span>])</span></div>
+              <div class="code-line"><span class="code-line-num">92</span><span class="code-line-content">&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">except</span> <span class="typ">JWTError</span> <span class="kw">as</span> <span class="var">e</span>:</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Result card 3 — TypeScript -->
+        <div class="result-card">
+          <div class="result-card-header">
+            <div class="result-card-meta">
+              <span class="lang-badge ts">TS</span>
+              <span class="result-path">
+                <span class="dir">vscode-extension/src/</span><span class="file">apiClient.ts</span>
+              </span>
+              <span class="result-line-num">:134</span>
+            </div>
+            <div class="result-card-score">
+              <div class="score-bar"><div class="score-fill" style="width:82%"></div></div>
+              <div class="score-label">0.82</div>
+            </div>
+          </div>
+          <div class="result-function"><code>validateApiKey</code>(key: string): Promise&lt;boolean&gt;</div>
+          <div class="code-preview">
+            <div class="code-preview-header">
+              <span class="code-file">vscode-extension/src/apiClient.ts</span>
+              <button class="copy-btn" onclick="this.textContent='Copied!'">Copy</button>
+            </div>
+            <div class="code-block">
+              <div class="code-line"><span class="code-line-num">134</span><span class="code-line-content"><span class="kw">async function</span> <span class="fn hl">validateApiKey</span>(<span class="var">key</span>: <span class="typ">string</span>): <span class="typ">Promise</span>&lt;<span class="typ">boolean</span>&gt; {</span></div>
+              <div class="code-line highlight"><span class="code-line-num">135</span><span class="code-line-content">&nbsp;&nbsp;<span class="kw">const</span> <span class="var">res</span> = <span class="kw">await</span> <span class="fn">fetch</span>(<span class="str">`${baseUrl}/api/v1/health`</span>, {</span></div>
+              <div class="code-line"><span class="code-line-num">136</span><span class="code-line-content">&nbsp;&nbsp;&nbsp;&nbsp;<span class="var">headers</span>: { <span class="str">'Authorization'</span>: <span class="str">`Bearer ${key}`</span> },</span></div>
+              <div class="code-line"><span class="code-line-num">137</span><span class="code-line-content">&nbsp;&nbsp;});</span></div>
+              <div class="code-line"><span class="code-line-num">138</span><span class="code-line-content">&nbsp;&nbsp;<span class="kw">return</span> <span class="var">res</span>.<span class="var">ok</span>;</span></div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ── SKELETON LOADER ─────────────────────────────────── -->
+      <div class="poc-section">
+        <div class="poc-section-label">Component: Loading Skeleton</div>
+        <div class="skeleton-card">
+          <div style="display:flex;gap:var(--sp-3);margin-bottom:var(--sp-3);">
+            <div class="skeleton skeleton-line" style="width:48px;height:22px;"></div>
+            <div class="skeleton skeleton-line" style="width:200px;height:14px;margin-top:4px;"></div>
+          </div>
+          <div class="skeleton skeleton-line" style="width:280px;height:16px;margin-bottom:var(--sp-4);"></div>
+          <div class="skeleton skeleton-code"></div>
+        </div>
+        <div class="skeleton-card">
+          <div style="display:flex;gap:var(--sp-3);margin-bottom:var(--sp-3);">
+            <div class="skeleton skeleton-line" style="width:60px;height:22px;"></div>
+            <div class="skeleton skeleton-line" style="width:160px;height:14px;margin-top:4px;"></div>
+          </div>
+          <div class="skeleton skeleton-line" style="width:240px;height:16px;margin-bottom:var(--sp-4);"></div>
+          <div class="skeleton skeleton-code" style="height:70px;"></div>
+        </div>
+      </div>
+
+      <!-- ── EMPTY STATE ─────────────────────────────────────── -->
+      <div class="poc-section">
+        <div class="poc-section-label">Component: Empty State</div>
+        <div class="empty-state" style="background:var(--ns-surface);border:1px solid var(--ns-surface-border);border-radius:var(--r-lg);">
+          <div class="empty-state-icon">🔍</div>
+          <h3>No results found</h3>
+          <p>Try rephrasing your query or indexing more workspaces. Semantic search works best with natural language descriptions.</p>
+          <button class="btn btn-primary">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+            Add Workspace
+          </button>
+        </div>
+      </div>
+
+      <!-- ── WORKSPACE CARDS ─────────────────────────────────── -->
+      <div class="poc-section">
+        <div class="poc-section-label">Component: Index Manager — Workspace Cards</div>
+
+        <div class="workspace-card">
+          <div class="workspace-icon">📁</div>
+          <div class="workspace-info">
+            <div class="workspace-path">~/projects/neuralsearch</div>
+            <div class="workspace-stats">
+              <span><strong>4,521</strong> functions</span>
+              <span><strong>238</strong> files</span>
+              <span>Indexed 2 min ago</span>
+            </div>
+          </div>
+          <span class="status-badge indexed" style="flex-shrink:0;"><span class="status-dot indexed"></span>Indexed</span>
+          <div class="workspace-actions">
+            <button class="btn btn-ghost btn-sm">↺ Reindex</button>
+            <button class="btn btn-danger btn-sm">✕</button>
+          </div>
+        </div>
+
+        <div class="workspace-card">
+          <div class="workspace-icon">📁</div>
+          <div class="workspace-info">
+            <div class="workspace-path">~/projects/freelanceos</div>
+            <div class="workspace-stats">
+              <span><strong>2,847</strong> functions</span>
+              <span><strong>142</strong> files</span>
+              <span>Indexing...</span>
+            </div>
+          </div>
+          <span class="status-badge indexing" style="flex-shrink:0;"><span class="status-dot indexing"></span>Indexing</span>
+          <div class="workspace-actions">
+            <button class="btn btn-ghost btn-sm" disabled>↺ Reindex</button>
+            <button class="btn btn-danger btn-sm">✕</button>
+          </div>
+        </div>
+
+        <div class="workspace-card" style="border-style:dashed;cursor:pointer;" onclick="this.style.borderColor='var(--ns-primary)'">
+          <div class="workspace-icon" style="background:none;border-color:var(--ns-surface-border);color:var(--ns-text-muted);font-size:24px;">+</div>
+          <div class="workspace-info">
+            <div style="font-size:14px;font-weight:500;color:var(--ns-text-secondary);">Add workspace</div>
+            <div style="font-size:12px;color:var(--ns-text-muted);">Index a new codebase folder</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── SETTINGS PANEL ─────────────────────────────────── -->
+      <div class="poc-section">
+        <div class="poc-section-label">Component: Settings Panel</div>
+
+        <div class="settings-panel">
+          <div class="settings-section">
+            <div class="settings-section-title">🤖 ML Model</div>
+            <div class="settings-row">
+              <div class="settings-label">
+                Embedding Model
+                <span class="settings-hint">Model used to generate code vectors</span>
+              </div>
+              <select class="ns-select">
+                <option>microsoft/codebert-base ⭐</option>
+                <option>sentence-transformers/all-MiniLM-L6-v2</option>
+                <option>jinaai/jina-embeddings-v2-base-code</option>
+              </select>
+            </div>
+            <div class="settings-row">
+              <div class="settings-label">
+                Chunk Size (tokens)
+                <span class="settings-hint">Max tokens per code chunk (256–1024)</span>
+              </div>
+              <input class="ns-input" type="number" value="512" min="256" max="1024" style="min-width:100px;width:100px;" />
+            </div>
+            <div class="settings-row">
+              <div class="settings-label">
+                Re-ranking
+                <span class="settings-hint">Cross-encoder re-ranking (slower, more accurate)</span>
+              </div>
+              <label class="toggle-wrap">
+                <input type="checkbox" checked />
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+          </div>
+
+          <div class="settings-section">
+            <div class="settings-section-title">🌐 Languages</div>
+            <div style="display:flex;gap:var(--sp-3);flex-wrap:wrap;">
+              <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:14px;">
+                <label class="toggle-wrap" style="width:36px;height:20px;">
+                  <input type="checkbox" checked />
+                  <span class="toggle-slider"></span>
+                </label>
+                <span class="lang-badge go">Go</span>
+              </label>
+              <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:14px;">
+                <label class="toggle-wrap" style="width:36px;height:20px;">
+                  <input type="checkbox" checked />
+                  <span class="toggle-slider"></span>
+                </label>
+                <span class="lang-badge python">Python</span>
+              </label>
+              <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:14px;">
+                <label class="toggle-wrap" style="width:36px;height:20px;">
+                  <input type="checkbox" checked />
+                  <span class="toggle-slider"></span>
+                </label>
+                <span class="lang-badge js">JavaScript</span>
+              </label>
+              <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:14px;">
+                <label class="toggle-wrap" style="width:36px;height:20px;">
+                  <input type="checkbox" />
+                  <span class="toggle-slider"></span>
+                </label>
+                <span class="lang-badge rust">Rust</span>
+              </label>
+              <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:14px;">
+                <label class="toggle-wrap" style="width:36px;height:20px;">
+                  <input type="checkbox" />
+                  <span class="toggle-slider"></span>
+                </label>
+                <span class="lang-badge java">Java</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="settings-section">
+            <div class="settings-section-title">🔑 API & Connection</div>
+            <div class="settings-row">
+              <div class="settings-label">
+                API Key
+                <span class="settings-hint">Used by VSCode extension and CLI</span>
+              </div>
+              <div style="display:flex;gap:var(--sp-2);">
+                <input class="ns-input" type="password" value="ns_sk_c8f2a91b4e6d" style="min-width:180px;" />
+                <button class="btn btn-ghost btn-sm">↺ Rotate</button>
+              </div>
+            </div>
+            <div class="settings-row">
+              <div class="settings-label">
+                Go API Server
+                <span class="settings-hint">NeuralSearch API endpoint</span>
+              </div>
+              <input class="ns-input" value="http://localhost:8090" />
+            </div>
+          </div>
+
+          <div class="settings-section">
+            <div style="display:flex;gap:var(--sp-3);">
+              <button class="btn btn-primary">💾 Save Changes</button>
+              <button class="btn btn-ghost">Test Connection</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── TYPOGRAPHY SCALE ────────────────────────────────── -->
+      <div class="poc-section">
+        <div class="poc-section-label">Typography Scale — Space Grotesk + Inter + JetBrains Mono</div>
+
+        <div style="background:var(--ns-surface);border:1px solid var(--ns-surface-border);border-radius:var(--r-lg);padding:var(--sp-5);">
+          <div class="type-scale-row">
+            <div class="type-meta">H1 / 48px / 700<br/>Space Grotesk</div>
+            <div style="font-family:var(--font-display);font-size:48px;font-weight:700;line-height:1.1;">Semantic Search</div>
+          </div>
+          <div class="type-scale-row">
+            <div class="type-meta">H2 / 36px / 700<br/>Space Grotesk</div>
+            <div style="font-family:var(--font-display);font-size:36px;font-weight:700;line-height:1.15;">Your Codebase</div>
+          </div>
+          <div class="type-scale-row">
+            <div class="type-meta">H3 / 28px / 600<br/>Space Grotesk</div>
+            <div style="font-family:var(--font-display);font-size:28px;font-weight:600;line-height:1.25;">Index Manager</div>
+          </div>
+          <div class="type-scale-row">
+            <div class="type-meta">H4 / 22px / 600<br/>Space Grotesk</div>
+            <div style="font-family:var(--font-display);font-size:22px;font-weight:600;line-height:1.3;">ValidateJWTToken</div>
+          </div>
+          <div class="type-scale-row">
+            <div class="type-meta">Body / 16px / 400<br/>Inter</div>
+            <div>Find functions that validate email addresses using regex patterns across all indexed repositories.</div>
+          </div>
+          <div class="type-scale-row">
+            <div class="type-meta">Small / 14px / 400<br/>Inter</div>
+            <div style="font-size:14px;color:var(--ns-text-secondary);">Last indexed 2 minutes ago · 4,521 functions · 238 files</div>
+          </div>
+          <div class="type-scale-row">
+            <div class="type-meta">Caption / 12px / 400<br/>Inter</div>
+            <div style="font-size:12px;color:var(--ns-text-muted);">internal/middleware/auth.go : 42</div>
+          </div>
+          <div class="type-scale-row">
+            <div class="type-meta">Code / 14px / 400<br/>JetBrains Mono</div>
+            <div style="font-family:var(--font-mono);font-size:14px;color:var(--ns-text-code);">func ValidateJWTToken(token string, secret []byte) (*Claims, error)</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── COLOR PALETTE ───────────────────────────────────── -->
+      <div class="poc-section">
+        <div class="poc-section-label">Color Palette — Deep Space Neural</div>
+
+        <div class="poc-grid-4">
+          <div class="color-swatch">
+            <div class="swatch-preview" style="background:#7B6AF7;"></div>
+            <div class="swatch-info"><div class="swatch-name">Primary</div><div class="swatch-hex">#7B6AF7</div></div>
+          </div>
+          <div class="color-swatch">
+            <div class="swatch-preview" style="background:#22D3EE;"></div>
+            <div class="swatch-info"><div class="swatch-name">Accent</div><div class="swatch-hex">#22D3EE</div></div>
+          </div>
+          <div class="color-swatch">
+            <div class="swatch-preview" style="background:#0A0C14;border:1px solid #252A52;"></div>
+            <div class="swatch-info"><div class="swatch-name">BG Dark</div><div class="swatch-hex">#0A0C14</div></div>
+          </div>
+          <div class="color-swatch">
+            <div class="swatch-preview" style="background:#161929;"></div>
+            <div class="swatch-info"><div class="swatch-name">Surface</div><div class="swatch-hex">#161929</div></div>
+          </div>
+          <div class="color-swatch">
+            <div class="swatch-preview" style="background:#1E2340;"></div>
+            <div class="swatch-info"><div class="swatch-name">Surface High</div><div class="swatch-hex">#1E2340</div></div>
+          </div>
+          <div class="color-swatch">
+            <div class="swatch-preview" style="background:#E8EEFF;"></div>
+            <div class="swatch-info"><div class="swatch-name">Text Primary</div><div class="swatch-hex">#E8EEFF</div></div>
+          </div>
+          <div class="color-swatch">
+            <div class="swatch-preview" style="background:#22C55E;"></div>
+            <div class="swatch-info"><div class="swatch-name">Success</div><div class="swatch-hex">#22C55E</div></div>
+          </div>
+          <div class="color-swatch">
+            <div class="swatch-preview" style="background:#EF4444;"></div>
+            <div class="swatch-info"><div class="swatch-name">Error</div><div class="swatch-hex">#EF4444</div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── BUTTONS ─────────────────────────────────────────── -->
+      <div class="poc-section">
+        <div class="poc-section-label">Component: Buttons</div>
+        <div style="display:flex;gap:var(--sp-3);flex-wrap:wrap;align-items:center;padding:var(--sp-5);background:var(--ns-surface);border-radius:var(--r-lg);border:1px solid var(--ns-surface-border);">
+          <button class="btn btn-primary btn-lg">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+            Search Codebase
+          </button>
+          <button class="btn btn-primary">⚡ Index Now</button>
+          <button class="btn btn-secondary">↺ Re-index</button>
+          <button class="btn btn-ghost">Cancel</button>
+          <button class="btn btn-danger">🗑 Delete Index</button>
+          <button class="btn btn-primary btn-sm">+ Add</button>
+          <button class="btn btn-ghost btn-sm btn-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4"/></svg>
+          </button>
+        </div>
+      </div>
+
+    </div><!-- /content-area -->
+  </div><!-- /main-content -->
+</div><!-- /app -->
+
+<script>
+  /* ── Theme Toggle ───────────────────────────────────────── */
+  const html = document.documentElement;
+  const btn  = document.getElementById('themeToggle');
+
+  function setTheme(t) {
+    html.dataset.theme = t;
+    btn.textContent = t === 'dark' ? '🌙' : '☀️';
+    localStorage.setItem('ns-theme', t);
+  }
+
+  const saved = localStorage.getItem('ns-theme') ||
+    (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  setTheme(saved);
+
+  btn.addEventListener('click', () => setTheme(html.dataset.theme === 'dark' ? 'light' : 'dark'));
+
+  /* ── Filter chips ──────────────────────────────────────── */
+  function toggleFilter(el) {
+    document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+    el.classList.add('active');
+  }
+
+  /* ── Simulate search ───────────────────────────────────── */
+  const searchInput = document.getElementById('searchInput');
+  const resultsSection = document.getElementById('resultsSection');
+
+  searchInput.addEventListener('input', () => {
+    if (searchInput.value.length > 0) {
+      resultsSection.style.display = '';
+    }
+  });
+
+  /* ── Animate progress bar ──────────────────────────────── */
+  let progress = 63;
+  setInterval(() => {
+    if (progress < 100) {
+      progress += Math.random() * 2;
+      const fill = document.querySelector('.progress-bar-fill');
+      const stat = document.querySelector('.progress-stat strong');
+      if (fill) fill.style.width = Math.min(progress, 100) + '%';
+      if (stat) stat.textContent = Math.min(Math.round(progress * 45.21), 4521).toLocaleString();
+    }
+  }, 800);
+</script>
+</body>
+</html>

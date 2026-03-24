@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Index Manager{% endblock %}
+
+{% block content %}
+<h1 class="page-title">Index Manager</h1>
+
+<!-- Stats row -->
+<div class="stats-row">
+  <div class="stat-card">
+    <div class="stat-value" id="total-workspaces">{{ workspaces|length }}</div>
+    <div class="stat-label">Workspaces</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-value" id="total-files">
+      {{ workspaces|sum(attribute='file_count') }}
+    </div>
+    <div class="stat-label">Indexed Files</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-value" id="total-chunks">
+      {{ workspaces|sum(attribute='chunk_count') }}
+    </div>
+    <div class="stat-label">Code Chunks</div>
+  </div>
+</div>
+
+<!-- Add workspace -->
+<div class="settings-group" style="margin-bottom: var(--sp-xl)">
+  <div class="settings-title">Add Workspace</div>
+  <form
+    hx-post="/htmx/index"
+    hx-target="#workspace-list"
+    hx-swap="afterbegin"
+    hx-on::after-request="this.reset(); showToast('Indexing started')"
+    style="display:flex; gap: var(--sp-sm); align-items: flex-start"
+  >
+    <div style="flex:1">
+      <input
+        type="text"
+        name="path"
+        class="form-input"
+        style="width:100%"
+        placeholder="/path/to/your/project"
+        required
+      />
+      <div class="form-hint" style="margin-top:4px">Absolute path to the folder you want to index</div>
+    </div>
+    <button type="submit" class="btn btn-primary" style="flex-shrink:0">
+      ⚡ Index
+    </button>
+  </form>
+
+  <!-- Active indexing progress -->
+  <div id="progress-wrap" style="display:none; margin-top: var(--sp-md)">
+    <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--text-muted); margin-bottom:4px">
+      <span id="index-status-text">Indexing...</span>
+      <span id="global-status" class="status-badge status-indexing">
+        <span class="pulse"></span> Indexing
+      </span>
+    </div>
+    <div class="progress-wrap">
+      <div class="progress-bar" id="index-progress-bar" style="width:0%"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Workspace list -->
+<div id="workspace-list" class="workspace-grid">
+  {% for ws in workspaces %}
+    {% include "components/workspace_card.html" %}
+  {% else %}
+    <div class="empty-state" style="grid-column:1/-1">
+      <div class="empty-icon">📁</div>
+      <div class="empty-title">No workspaces indexed yet</div>
+      <div class="empty-sub">Add a folder path above to start indexing your codebase</div>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

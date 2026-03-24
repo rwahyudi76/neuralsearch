@@ -1,0 +1,35 @@
+<div class="results-header">
+  <div class="results-count"><strong>{{ results|length }}</strong> results in {{ elapsed_ms }}ms</div>
+</div>
+
+{% if not results %}
+  {% include "components/empty_state.html" %}
+{% else %}
+  {% for r in results %}
+  <div class="result-card">
+    <div class="result-card-header">
+      <div class="result-card-meta">
+        <span class="lang-badge {{ r.language }}">{{ r.language }}</span>
+        <span class="result-path">
+          <span class="file">{{ r.file_path | basename }}</span>
+        </span>
+        <span class="result-line-num">:{{ r.start_line }}</span>
+      </div>
+      <div class="result-card-score">
+        <div class="score-bar"><div class="score-fill" style="width:{{ (r.score * 100)|int }}%"></div></div>
+        <div class="score-label">{{ "%.2f"|format(r.score) }}</div>
+      </div>
+    </div>
+    <div class="result-function"><code>{{ r.function_name }}</code></div>
+    <div class="code-preview">
+      <div class="code-preview-header">
+        <span class="code-file">{{ r.file_path }}</span>
+        <button class="copy-btn" onclick="navigator.clipboard.writeText('{{ r.file_path }}:{{ r.start_line }}')">Copy path</button>
+      </div>
+      <div class="code-block">
+        <pre style="margin:0;color:var(--ns-text-code);font-family:var(--font-mono);font-size:13px;overflow-x:auto;">{{ r.snippet | truncate(300) }}</pre>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+{% endif %}

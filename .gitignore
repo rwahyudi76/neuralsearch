@@ -1,0 +1,65 @@
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Models (large binary files)
+models/
+*.bin
+*.pt
+*.onnx
+*.safetensors
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+env/
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+dist/
+*.egg-info/
+
+# Go
+bin/
+api/bin/
+*.exe
+*.test
+coverage.out
+coverage.html
+
+# Node / VSCode Extension
+node_modules/
+vscode-extension/node_modules/
+vscode-extension/out/
+vscode-extension/*.vsix
+*.vsix
+.vscode-test/
+
+# Data (Qdrant + Postgres volumes)
+data/
+
+# Docker
+.docker/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+*.swp
+*.swo
+
+# Logs
+*.log
+logs/
+
+# Build artifacts
+dist/
+build/
+public/

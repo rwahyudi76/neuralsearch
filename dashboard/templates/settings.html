@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+
+{% block content %}
+<h1 class="page-title">Settings</h1>
+
+<form method="POST" action="/settings">
+
+  <!-- Connection settings -->
+  <div class="settings-group">
+    <div class="settings-title">API Configuration</div>
+
+    <div class="form-row">
+      <label for="api_url">Go API Server URL</label>
+      <input type="url" id="api_url" name="api_url" class="form-input"
+             value="{{ config.api_url or 'http://localhost:8090' }}" />
+      <span class="form-hint">NeuralSearch Go API endpoint</span>
+    </div>
+
+    <div class="form-row">
+      <label for="api_key">API Key</label>
+      <div style="display:flex; gap: var(--sp-sm)">
+        <input type="password" id="api_key" name="api_key" class="form-input"
+               style="flex:1"
+               value="{{ config.api_key or '' }}"
+               placeholder="sk-..." />
+        <button type="button" class="btn btn-outline btn-sm"
+                onclick="document.getElementById('api_key').type === 'password'
+                  ? (this.textContent='🙈', document.getElementById('api_key').type='text')
+                  : (this.textContent='👁', document.getElementById('api_key').type='password')">
+          👁
+        </button>
+        <button type="button" class="btn btn-outline btn-sm"
+                onclick="copyToClipboard(document.getElementById('api_key').value)">
+          Copy
+        </button>
+      </div>
+    </div>
+
+    <button type="button" class="btn btn-outline btn-sm"
+            hx-get="/htmx/health"
+            hx-target="#health-status"
+            hx-swap="innerHTML">
+      ⚡ Test Connection
+    </button>
+    <span id="health-status" style="margin-left: var(--sp-sm); font-size:13px; color: var(--text-muted)"></span>
+  </div>
+
+  <!-- ML Model settings -->
+  <div class="settings-group">
+    <div class="settings-title">ML / Embedding Model</div>
+
+    <div class="form-row">
+      <label for="embed_model">Embedding Model</label>
+      <select id="embed_model" name="embed_model" class="form-select">
+        <option value="microsoft/codebert-base"
+          {% if config.embed_model == 'microsoft/codebert-base' %}selected{% endif %}>
+          microsoft/codebert-base (recommended, 768d)
+        </option>
+        <option value="sentence-transformers/all-MiniLM-L6-v2"
+          {% if config.embed_model == 'sentence-transformers/all-MiniLM-L6-v2' %}selected{% endif %}>
+          all-MiniLM-L6-v2 (smaller, faster)
+        </option>
+        <option value="jinaai/jina-embeddings-v2-base-code"
+          {% if config.embed_model == 'jinaai/jina-embeddings-v2-base-code' %}selected{% endif %}>
+          jina-embeddings-v2-base-code (code-specialist)
+        </option>
+      </select>
+      <span class="form-hint">Changing the model requires a full re-index of all workspaces</span>
+    </div>
+
+    <div class="form-row">
+      <label for="chunk_size">Max Chunk Size (tokens)</label>
+      <input type="number" id="chunk_size" name="chunk_size" class="form-input"
+             value="{{ config.chunk_size or 512 }}" min="128" max="1024" />
+      <span class="form-hint">Larger chunks preserve more context but use more memory (128–1024)</span>
+    </div>
+
+    <div class="form-row">
+      <label>
+        <input type="checkbox" name="rerank_enabled"
+               {% if config.rerank_enabled %}checked{% endif %} />
+        Enable cross-encoder re-ranking (improves accuracy, adds ~80ms)
+      </label>
+    </div>
+  </div>
+
+  <!-- Language settings -->
+  <div class="settings-group">
+    <div class="settings-title">Indexed Languages</div>
+    <div style="display:grid; grid-template-columns: repeat(3,1fr); gap: var(--sp-sm)">
+      {% for lang in ['python', 'go', 'typescript', 'javascript', 'rust', 'java'] %}
+      <label style="display:flex; align-items:center; gap: var(--sp-xs); font-size:13px; cursor:pointer">
+        <input type="checkbox" name="languages" value="{{ lang }}"
+               {% if lang in (config.languages or ['python','go','typescript','javascript','rust','java']) %}checked{% endif %} />
+        {{ lang|capitalize }}
+      </label>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Cache settings -->
+  <div class="settings-group">
+    <div class="settings-title">Cache</div>
+    <div class="form-row">
+      <label for="cache_ttl">Cache TTL (seconds)</label>
+      <input type="number" id="cache_ttl" name="cache_ttl" class="form-input"
+             value="{{ config.cache_ttl or 3600 }}" min="0" max="86400" />
+      <span class="form-hint">0 = disable cache; default 3600 (1 hour)</span>
+    </div>
+  </div>
+
+  <div style="display:flex; justify-content:flex-end">
+    <button type="submit" class="btn btn-primary">Save Settings</button>
+  </div>
+
+</form>
+{% endblock %}

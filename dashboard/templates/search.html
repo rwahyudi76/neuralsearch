@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="search-hero">
+  <div class="search-hero-label">⚡ Neural Code Search</div>
+  <h1>Find code by <span class="gradient-text">what it does</span></h1>
+
+  <form
+    hx-post="/htmx/search"
+    hx-target="#results"
+    hx-trigger="submit, input changed delay:400ms from:#search-input"
+    hx-indicator="#search-spinner"
+  >
+    <div class="search-bar-wrap">
+      <svg class="search-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+      </svg>
+      <input
+        id="search-input"
+        class="search-bar"
+        type="text"
+        name="query"
+        placeholder='Try: "find function that validates JWT token"'
+        autocomplete="off"
+        autofocus
+      />
+      <div class="search-kbd">
+        <span class="kbd">⌘</span><span class="kbd">⇧</span><span class="kbd">F</span>
+      </div>
+    </div>
+
+    <div class="search-filters">
+      <span class="filter-label">Language:</span>
+      <label><input type="radio" name="language" value="" checked hidden /><span class="filter-chip active" onclick="setFilter(this,'')">All</span></label>
+      <label><input type="radio" name="language" value="go" hidden /><span class="filter-chip" onclick="setFilter(this,'go')">Go</span></label>
+      <label><input type="radio" name="language" value="python" hidden /><span class="filter-chip" onclick="setFilter(this,'python')">Python</span></label>
+      <label><input type="radio" name="language" value="typescript" hidden /><span class="filter-chip" onclick="setFilter(this,'typescript')">TypeScript</span></label>
+      <label><input type="radio" name="language" value="rust" hidden /><span class="filter-chip" onclick="setFilter(this,'rust')">Rust</span></label>
+      <label><input type="radio" name="language" value="java" hidden /><span class="filter-chip" onclick="setFilter(this,'java')">Java</span></label>
+    </div>
+  </form>
+</div>
+
+<!-- Loading indicator -->
+<div id="search-spinner" class="htmx-indicator" style="display:none;">
+  <div class="skeleton-card"><div class="skeleton skeleton-line" style="width:60%;"></div><div class="skeleton skeleton-code"></div></div>
+  <div class="skeleton-card"><div class="skeleton skeleton-line" style="width:45%;"></div><div class="skeleton skeleton-code" style="height:70px;"></div></div>
+</div>
+
+<!-- Results injected here by HTMX -->
+<div id="results">
+  {% include "components/empty_state.html" %}
+</div>
+
+<script>
+function setFilter(el, val) {
+  document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+}
+</script>
+{% endblock %}

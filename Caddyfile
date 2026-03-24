@@ -1,0 +1,54 @@
+# =============================================================
+# NeuralSearch — Caddy reverse proxy (production HTTPS)
+# =============================================================
+
+{
+  email {$ACME_EMAIL}
+}
+
+{$PRODUCTION_DOMAIN} {
+  # ── Dashboard ─────────────────────────────────────────────
+  handle /dashboard* {
+    uri strip_prefix /dashboard
+    reverse_proxy ns_dashboard:8092
+  }
+
+  # ── API ───────────────────────────────────────────────────
+  handle /api* {
+    reverse_proxy ns_api:8090
+  }
+
+  # ── WebSocket upgrade passthrough ─────────────────────────
+  handle /api/v1/index/stream* {
+    reverse_proxy ns_api:8090 {
+      transport http {
+        dial_timeout 30s
+        response_header_timeout 0
+      }
+    }
+  }
+
+  # ── Root → Dashboard ──────────────────────────────────────
+  handle {
+    reverse_proxy ns_dashboard:8092
+  }
+
+  # Security headers
+  header {
+    X-Content-Type-Options nosniff
+    X-Frame-Options DENY
+    X-XSS-Protection "1; mode=block"
+    Referrer-Policy strict-origin-when-cross-origin
+    Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+    -Server
+  }
+
+  # Access log
+  log {
+    output file /var/log/caddy/access.log {
+      roll_size 50mb
+      roll_keep 5
+    }
+    format json
+  }
+}

@@ -1,0 +1,39 @@
+<div class="workspace-card" id="ws-{{ ws.id }}">
+  <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:4px">
+    <div class="ws-name">{{ ws.name }}</div>
+    {% if ws.indexed_at %}
+      <span class="status-badge status-indexed">✓ Indexed</span>
+    {% else %}
+      <span class="status-badge status-not-indexed">○ Not indexed</span>
+    {% endif %}
+  </div>
+  <div class="ws-path">{{ ws.path }}</div>
+  <div class="ws-meta">
+    <span>📄 {{ ws.file_count }} files</span>
+    <span>⬡ {{ ws.chunk_count }} chunks</span>
+    {% if ws.indexed_at %}
+      <span>🕐 {{ ws.indexed_at.strftime('%b %d %H:%M') }}</span>
+    {% endif %}
+  </div>
+  <div style="display:flex; gap: var(--sp-xs)">
+    <button
+      class="btn btn-outline btn-sm"
+      hx-post="/htmx/index"
+      hx-vals='{"path": "{{ ws.path }}", "rebuild": "true"}'
+      hx-target="#index-status-text"
+      hx-swap="innerHTML"
+      onclick="showToast('Reindexing started')"
+    >
+      ↺ Reindex
+    </button>
+    <button
+      class="btn btn-danger btn-sm"
+      onclick="confirmAction('Delete index for <b>{{ ws.name }}</b>? This cannot be undone.', () => {
+        htmx.ajax('DELETE', '/htmx/index?workspace_id={{ ws.id }}', {target:'#ws-{{ ws.id }}', swap:'outerHTML'});
+        showToast('Index deleted');
+      })"
+    >
+      🗑 Delete
+    </button>
+  </div>
+</div>

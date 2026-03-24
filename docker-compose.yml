@@ -1,0 +1,140 @@
+version: "3.9"
+
+# =============================================================
+# NeuralSearch — Base Docker Compose
+# Defines: PostgreSQL + pgvector, Qdrant, Redis
+# Use with: docker-compose.dev.yml or docker-compose.prod.yml
+# =============================================================
+
+networks:
+  internal:
+    driver: bridge
+  external:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  qdrant_data:
+  redis_data:
+
+services:
+
+  # ── PostgreSQL + pgvector ───────────────────────────────────
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: ns_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB:       ${POSTGRES_DB:-neuralsearch}
+      POSTGRES_USER:     ${POSTGRES_USER:-neuralsearch}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./migrations/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-neuralsearch} -d ${POSTGRES_DB:-neuralsearch}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # ── Qdrant Vector DB ────────────────────────────────────────
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: ns_qdrant
+    restart: unless-stopped
+    volumes:
+      - qdrant_data:/qdrant/storage
+    ports:
+      - "${QDRANT_PORT:-6333}:6333"
+      - "${QDRANT_GRPC_PORT:-6334}:6334"
+    networks: [internal]
+    environment:
+      QDRANT__SERVICE__HTTP_PORT: 6333
+      QDRANT__SERVICE__GRPC_PORT: 6334
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:6333/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  # ── Redis ───────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: ns_redis
+    restart: unless-stopped
+    command: redis-server --save 60 1 --loglevel warning
+    volumes:
+      - redis_data:/data
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    networks: [internal]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # ── Go API Server ────────────────────────────────────────────
+  api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    container_name: ns_api
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      POSTGRES_HOST: postgres
+      REDIS_HOST:    redis
+      QDRANT_HOST:   qdrant
+    ports:
+      - "${API_PORT:-8090}:8090"
+    networks: [internal, external]
+    depends_on:
+      postgres: { condition: service_healthy }
+      qdrant:   { condition: service_healthy }
+      redis:    { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8090/api/v1/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # ── Python ML Indexer ────────────────────────────────────────
+  indexer:
+    build:
+      context: ./indexer
+      dockerfile: Dockerfile
+    container_name: ns_indexer
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      QDRANT_HOST:   qdrant
+      POSTGRES_HOST: postgres
+    volumes:
+      - ./models:/app/models
+    networks: [internal]
+    depends_on:
+      postgres: { condition: service_healthy }
+      qdrant:   { condition: service_healthy }
+
+  # ── Web Dashboard ────────────────────────────────────────────
+  dashboard:
+    build:
+      context: ./dashboard
+      dockerfile: Dockerfile
+    container_name: ns_dashboard
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      API_URL: http://api:8090
+    ports:
+      - "${DASHBOARD_PORT:-8080}:8080"
+    networks: [internal, external]
+    depends_on:
+      api: { condition: service_healthy }

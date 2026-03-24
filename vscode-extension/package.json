@@ -1,0 +1,113 @@
+{
+  "name": "neuralsearch",
+  "displayName": "NeuralSearch — Semantic Code Search",
+  "description": "Self-hosted semantic code search engine. Find code by what it does, not just keywords.",
+  "version": "0.1.0",
+  "publisher": "w11ga",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://gitlab.com/w11ga/neuralsearch"
+  },
+  "engines": { "vscode": "^1.85.0" },
+  "categories": ["Other", "Programming Languages"],
+  "keywords": ["search", "semantic", "AI", "code search", "embeddings", "self-hosted"],
+  "activationEvents": ["onStartupFinished"],
+  "main": "./out/extension.js",
+  "icon": "assets/icon.png",
+  "contributes": {
+    "commands": [
+      {
+        "command": "neuralsearch.semanticSearch",
+        "title": "NeuralSearch: Semantic Search",
+        "icon": "$(search)"
+      },
+      {
+        "command": "neuralsearch.indexWorkspace",
+        "title": "NeuralSearch: Index Current Workspace"
+      },
+      {
+        "command": "neuralsearch.openSettings",
+        "title": "NeuralSearch: Open Settings"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "neuralsearch.semanticSearch",
+        "key": "ctrl+shift+f",
+        "mac": "cmd+shift+f",
+        "when": "!terminalFocus"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "neuralsearch-sidebar",
+          "title": "NeuralSearch",
+          "icon": "assets/sidebar-icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "neuralsearch-sidebar": [
+        {
+          "type": "webview",
+          "id": "neuralsearch.sidebarSearch",
+          "name": "Semantic Search"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "NeuralSearch",
+      "properties": {
+        "neuralsearch.serverUrl": {
+          "type": "string",
+          "default": "http://localhost:8090",
+          "description": "NeuralSearch API server URL"
+        },
+        "neuralsearch.apiKey": {
+          "type": "string",
+          "default": "",
+          "description": "NeuralSearch API key"
+        },
+        "neuralsearch.languages": {
+          "type": "array",
+          "default": ["go", "python", "javascript", "typescript", "rust", "java"],
+          "description": "Enabled languages for search filtering"
+        },
+        "neuralsearch.maxResults": {
+          "type": "number",
+          "default": 10,
+          "minimum": 1,
+          "maximum": 50,
+          "description": "Maximum number of search results"
+        },
+        "neuralsearch.enableReranking": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable cross-encoder re-ranking for more accurate results"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile":     "tsc -p ./",
+    "watch":       "tsc -watch -p ./",
+    "pretest":     "npm run compile",
+    "test":        "vscode-test",
+    "lint":        "eslint src --ext ts",
+    "package":     "npx vsce package",
+    "publish":     "npx vsce publish"
+  },
+  "devDependencies": {
+    "@types/vscode":            "^1.85.0",
+    "@types/node":              "^20.0.0",
+    "@typescript-eslint/eslint-plugin": "^7.0.0",
+    "@typescript-eslint/parser":        "^7.0.0",
+    "@vscode/test-cli":         "^0.0.9",
+    "@vscode/test-electron":    "^2.3.9",
+    "eslint":                   "^8.57.0",
+    "typescript":               "^5.4.0",
+    "@vscode/vsce":             "^2.24.0"
+  }
+}

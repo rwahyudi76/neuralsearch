@@ -1,0 +1,192 @@
+# =============================================================
+# NeuralSearch — GitLab CI/CD Pipeline
+# Stages: test → build → publish → deploy
+# =============================================================
+
+variables:
+  DOCKER_DRIVER: overlay2
+  DOCKER_TLS_CERTDIR: ""
+  REGISTRY: registry.gitlab.com/w11ga/neuralsearch
+
+stages:
+  - test
+  - build
+  - publish
+  - deploy
+
+# ── Cache definitions ─────────────────────────────────────────────────────
+.python-cache: &python-cache
+  cache:
+    key: python-$CI_COMMIT_REF_SLUG
+    paths: [.pip-cache/]
+    policy: pull-push
+
+.go-cache: &go-cache
+  cache:
+    key: go-$CI_COMMIT_REF_SLUG
+    paths: [api/.go-cache/]
+    policy: pull-push
+
+.node-cache: &node-cache
+  cache:
+    key: node-$CI_COMMIT_REF_SLUG
+    paths: [vscode-extension/node_modules/]
+    policy: pull-push
+
+# ── Test Stage ────────────────────────────────────────────────────────────
+
+test-python:
+  stage: test
+  image: python:3.12-slim
+  <<: *python-cache
+  variables:
+    PIP_CACHE_DIR: $CI_PROJECT_DIR/.pip-cache
+  before_script:
+    - cd indexer
+    - pip install -r requirements.txt --quiet
+  script:
+    - python -m pytest tests/ -v --tb=short --cov=. --cov-report=term-missing
+    - python -m pytest tests/ --cov=. --cov-report=xml:coverage.xml
+  coverage: '/TOTAL.*\s+(\d+%)$/'
+  artifacts:
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: indexer/coverage.xml
+  rules:
+    - changes: [indexer/**/*]
+    - if: $CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "staging" || $CI_COMMIT_BRANCH == "main"
+
+test-go:
+  stage: test
+  image: golang:1.23-alpine
+  <<: *go-cache
+  variables:
+    GOPATH: $CI_PROJECT_DIR/api/.go-cache
+    GOFLAGS: "-mod=mod"
+  before_script:
+    - cd api
+    - go mod download
+  script:
+    - go test -race -coverprofile=coverage.out ./...
+    - go tool cover -func=coverage.out | tail -1
+  artifacts:
+    paths: [api/coverage.out]
+  rules:
+    - changes: [api/**/*]
+    - if: $CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "staging" || $CI_COMMIT_BRANCH == "main"
+
+test-extension:
+  stage: test
+  image: node:20-slim
+  <<: *node-cache
+  before_script:
+    - cd vscode-extension
+    - npm ci --silent
+  script:
+    - npm run lint
+    - npm run compile
+    - npm test -- --reporter spec
+  artifacts:
+    paths: [vscode-extension/out/]
+  rules:
+    - changes: [vscode-extension/**/*]
+    - if: $CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "staging" || $CI_COMMIT_BRANCH == "main"
+
+# ── Build Stage ───────────────────────────────────────────────────────────
+
+.docker-build: &docker-build
+  stage: build
+  image: docker:24-dind
+  services: [docker:24-dind]
+  before_script:
+    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" $CI_REGISTRY
+    - docker buildx create --use --name multiarch-builder 2>/dev/null || true
+    - docker run --privileged --rm tonistiigi/binfmt --install all
+
+build-api:
+  <<: *docker-build
+  script:
+    - |
+      docker buildx build \
+        --platform linux/amd64,linux/arm64 \
+        --file api/Dockerfile \
+        --target production \
+        --tag $REGISTRY/api:$CI_COMMIT_SHORT_SHA \
+        --tag $REGISTRY/api:$CI_COMMIT_REF_SLUG \
+        --push api/
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "staging"
+
+build-indexer:
+  <<: *docker-build
+  script:
+    - |
+      docker buildx build \
+        --platform linux/amd64,linux/arm64 \
+        --file indexer/Dockerfile \
+        --tag $REGISTRY/indexer:$CI_COMMIT_SHORT_SHA \
+        --tag $REGISTRY/indexer:$CI_COMMIT_REF_SLUG \
+        --push indexer/
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "staging"
+
+build-dashboard:
+  <<: *docker-build
+  script:
+    - |
+      docker buildx build \
+        --platform linux/amd64,linux/arm64 \
+        --file dashboard/Dockerfile \
+        --tag $REGISTRY/dashboard:$CI_COMMIT_SHORT_SHA \
+        --tag $REGISTRY/dashboard:$CI_COMMIT_REF_SLUG \
+        --push dashboard/
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "staging"
+
+# ── Publish Stage (VSCode Extension on version tags) ─────────────────────
+
+publish-extension:
+  stage: publish
+  image: node:20-slim
+  <<: *node-cache
+  before_script:
+    - cd vscode-extension
+    - npm ci --silent
+  script:
+    # Update version from git tag (strip leading 'v')
+    - VERSION="${CI_COMMIT_TAG#v}"
+    - npm version "$VERSION" --no-git-tag-version
+    - npm run compile
+    - npx vsce publish --pat "$VSCE_PAT"
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+/
+  environment:
+    name: vscode-marketplace
+
+# ── Deploy Stage (production VPS — manual trigger) ────────────────────────
+
+deploy-production:
+  stage: deploy
+  image: alpine:latest
+  before_script:
+    - apk add --no-cache openssh-client rsync
+    - mkdir -p ~/.ssh
+    - echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
+    - chmod 600 ~/.ssh/id_rsa
+    - echo "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+  script:
+    - rsync -avz --exclude='.git' --exclude='data/' --exclude='models/'
+        . "$SSH_USER@$SSH_HOST:/opt/neuralsearch/"
+    - |
+      ssh "$SSH_USER@$SSH_HOST" "
+        cd /opt/neuralsearch &&
+        docker compose -f docker-compose.yml -f docker-compose.prod.yml pull &&
+        docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+      "
+  environment:
+    name: production
+    url:  https://$PRODUCTION_DOMAIN
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+      when: manual
