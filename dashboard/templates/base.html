@@ -62,6 +62,10 @@
   </div>
 
 </div>
+<script>
+  // Expose API URL for WebSocket connections in partials
+  window.__NS_API_URL__ = "{{ config.api_url if config is defined else '' }}";
+</script>
 <script src="/static/js/main.js"></script>
 </body>
 </html>

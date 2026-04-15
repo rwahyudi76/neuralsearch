@@ -32,6 +32,7 @@
     hx-target="#workspace-list"
     hx-swap="afterbegin"
     hx-on::after-request="this.reset(); showToast('Indexing started')"
+    hx-on::after-swap="startIndexProgress(event)"
     style="display:flex; gap: var(--sp-sm); align-items: flex-start"
   >
     <div style="flex:1">

@@ -1,0 +1,7 @@
+<div class="empty-state" style="border: 1px solid #EF4444; background: color-mix(in srgb, #EF4444 8%, var(--surface))">
+  <div class="empty-state-icon" style="font-size:2rem">&#10007;</div>
+  <h3 style="color:#EF4444; margin: var(--sp-sm) 0 var(--sp-xs)">{{ error | default("Something went wrong") }}</h3>
+  {% if detail %}
+  <p style="font-size:13px; color:var(--text-muted); max-width:480px; margin:0 auto">{{ detail }}</p>
+  {% endif %}
+</div>

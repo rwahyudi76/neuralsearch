@@ -1,0 +1,24 @@
+<div class="workspace-card" id="ws-pending-{{ job_id }}"
+     style="border-color: var(--accent); animation: fadeIn 0.2s ease"
+     data-job-id="{{ job_id }}"
+     data-path="{{ path }}">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px">
+    <div class="ws-name" style="font-size:13px; color:var(--text-muted)">{{ path }}</div>
+    <span class="status-badge status-indexing">
+      <span class="pulse"></span> Queued
+    </span>
+  </div>
+  <p style="font-size:12px; color:var(--text-muted); margin:0">
+    Job <code>{{ job_id or "pending" }}</code> — connecting to progress stream…
+  </p>
+</div>
+
+{% if job_id %}
+<script>
+(function () {
+  const wsProto = location.protocol === 'https:' ? 'wss' : 'ws';
+  const apiBase = (window.__NS_API_URL__ || '').replace(/^http/, wsProto).replace(/\/$/, '');
+  connectProgressWs('{{ job_id }}', apiBase || wsProto + '://' + location.hostname + ':8090');
+})();
+</script>
+{% endif %}

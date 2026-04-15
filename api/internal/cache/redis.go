@@ -4,7 +4,6 @@ package cache
 import (
 	"context"
 	"fmt"
-	"net/http"
 	"os"
 	"time"
 

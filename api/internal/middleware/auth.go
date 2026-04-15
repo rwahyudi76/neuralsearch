@@ -5,10 +5,13 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/json"
-	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"strings"
+	"time"
+
+	"github.com/go-chi/chi/v5/middleware"
 )
 
 // APIKeyAuth validates the Authorization: Bearer <key> header.
@@ -61,13 +64,6 @@ func apiError(w http.ResponseWriter, status int, code, msg string) {
 // Structured Logger middleware
 // ──────────────────────────────────────────────────────────────────────────
 
-import (
-	"log/slog"
-	"time"
-
-	"github.com/go-chi/chi/v5/middleware"
-)
-
 // StructuredLogger returns a chi middleware that logs each request as JSON.
 func StructuredLogger(logger *slog.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
@@ -77,13 +73,13 @@ func StructuredLogger(logger *slog.Logger) func(http.Handler) http.Handler {
 
 			defer func() {
 				logger.Info("request",
-					"method",     r.Method,
-					"path",       r.URL.Path,
-					"status",     ww.Status(),
-					"bytes",      ww.BytesWritten(),
+					"method",      r.Method,
+					"path",        r.URL.Path,
+					"status",      ww.Status(),
+					"bytes",       ww.BytesWritten(),
 					"duration_ms", time.Since(start).Milliseconds(),
-					"request_id", middleware.GetReqID(r.Context()),
-					"remote_ip",  r.RemoteAddr,
+					"request_id",  middleware.GetReqID(r.Context()),
+					"remote_ip",   r.RemoteAddr,
 				)
 			}()
 
@@ -91,3 +87,4 @@ func StructuredLogger(logger *slog.Logger) func(http.Handler) http.Handler {
 		})
 	}
 }
+

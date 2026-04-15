@@ -18,6 +18,7 @@ import (
 	"github.com/joho/godotenv"
 
 	"gitlab.com/w11ga/neuralsearch/api/internal/cache"
+	"gitlab.com/w11ga/neuralsearch/api/internal/db"
 	"gitlab.com/w11ga/neuralsearch/api/internal/handlers"
 	mw "gitlab.com/w11ga/neuralsearch/api/internal/middleware"
 )
@@ -44,6 +45,15 @@ func main() {
 	defer redisClient.Close()
 	slog.Info("Redis connected")
 
+	// Initialize PostgreSQL (non-fatal — workspaces endpoint degrades gracefully)
+	pgDB, pgErr := db.Open()
+	if pgErr != nil {
+		slog.Warn("PostgreSQL unavailable; workspaces endpoint will return empty list", "error", pgErr)
+	} else {
+		defer pgDB.Close()
+		slog.Info("PostgreSQL connected")
+	}
+
 	// Router
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
@@ -68,7 +78,7 @@ func main() {
 		r.Use(mw.APIKeyAuth)
 		r.Use(mw.RateLimiter(redisClient))
 
-		h := handlers.New(redisClient)
+		h := handlers.New(redisClient, pgDB)
 		r.Post("/api/v1/index",            h.TriggerIndex)
 		r.Get("/api/v1/index/status",      h.IndexStatus)
 		r.Delete("/api/v1/index",          h.DeleteIndex)

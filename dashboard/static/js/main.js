@@ -4,9 +4,15 @@
    ============================================================ */
 
 // ── Theme ────────────────────────────────────────────────────
+// Runs immediately (before DOMContentLoaded) to prevent flash of wrong theme.
 (function initTheme() {
   const stored = localStorage.getItem('ns-theme') || 'dark';
   document.documentElement.setAttribute('data-theme', stored);
+  // Sync button label once DOM is ready
+  document.addEventListener('DOMContentLoaded', () => {
+    const btn = document.getElementById('themeToggle');
+    if (btn) btn.textContent = stored === 'dark' ? '☀ Light mode' : '☾ Dark mode';
+  });
 })();
 
 function toggleTheme() {
@@ -49,14 +55,63 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 });
 
+// ── Indexing progress — WebSocket with polling fallback ──────
+
+/**
+ * Called by index_manager.html after the HTMX swap inserts index_started.html.
+ * Reads the job_id from the newly inserted card and opens a WebSocket.
+ * Falls back to polling /api/v1/index/status?job_id=... if WS fails.
+ */
+function startIndexProgress(evt) {
+  // The swapped-in fragment may contain a card with data-job-id
+  const target  = evt && evt.detail && evt.detail.target;
+  if (!target) return;
+  const card    = target.querySelector('[data-job-id]');
+  if (!card) return;
+  const jobId   = card.dataset.jobId;
+  if (!jobId) return;
+
+  const apiBase = (window.__NS_API_URL__ || '').replace(/\/$/, '');
+  const wsBase  = apiBase.replace(/^http/, 'ws') || 'ws://' + location.hostname + ':8090';
+
+  // Show progress container
+  const wrap = document.getElementById('progress-wrap');
+  if (wrap) wrap.style.display = 'block';
+
+  connectProgressWs(jobId, wsBase);
+}
+
 // ── WebSocket — real-time indexing progress ──────────────────
-let progressWs = null;
+let progressWs    = null;
+let _pollInterval = null;
 
 function connectProgressWs(jobId, wsBase) {
   if (progressWs) progressWs.close();
+  if (_pollInterval) { clearInterval(_pollInterval); _pollInterval = null; }
 
-  const url = `${wsBase}/api/v1/index/stream?job_id=${jobId}`;
-  progressWs = new WebSocket(url);
+  const url = `${wsBase}/api/v1/index/stream?job_id=${encodeURIComponent(jobId)}`;
+  let wsConnected = false;
+
+  try {
+    progressWs = new WebSocket(url);
+  } catch (_) {
+    // WebSocket constructor itself can throw in restricted environments
+    _startPollingFallback(jobId);
+    return;
+  }
+
+  // Give the socket 3 s to connect; if it never opens, fall back to polling
+  const wsTimeout = setTimeout(() => {
+    if (!wsConnected && progressWs) {
+      progressWs.close();
+      _startPollingFallback(jobId);
+    }
+  }, 3000);
+
+  progressWs.onopen = () => {
+    wsConnected = true;
+    clearTimeout(wsTimeout);
+  };
 
   progressWs.onmessage = (e) => {
     try {
@@ -66,12 +121,48 @@ function connectProgressWs(jobId, wsBase) {
   };
 
   progressWs.onerror = () => {
-    showStatusBadge('error', 'Connection error');
+    clearTimeout(wsTimeout);
+    if (!wsConnected) {
+      // WS not supported or server not running — fall back to polling
+      _startPollingFallback(jobId);
+    } else {
+      showStatusBadge('error', 'Connection error');
+    }
   };
 
   progressWs.onclose = () => {
     progressWs = null;
   };
+}
+
+/**
+ * Polling fallback: calls the REST status endpoint every 2 s until
+ * the job completes or errors, then stops.
+ */
+function _startPollingFallback(jobId) {
+  const apiBase = (window.__NS_API_URL__ || '').replace(/\/$/, '')
+               || location.protocol + '//' + location.hostname + ':8090';
+  const url = `${apiBase}/api/v1/index/status?job_id=${encodeURIComponent(jobId)}`;
+
+  showStatusBadge('indexing', 'Polling…');
+
+  _pollInterval = setInterval(async () => {
+    try {
+      const resp = await fetch(url);
+      if (!resp.ok) { clearInterval(_pollInterval); return; }
+      const msg  = await resp.json();
+      handleProgressEvent(msg);
+      if (msg.type === 'complete' || msg.type === 'error') {
+        clearInterval(_pollInterval);
+        _pollInterval = null;
+      }
+    } catch (_) {
+      // API unreachable — stop polling silently
+      clearInterval(_pollInterval);
+      _pollInterval = null;
+      showStatusBadge('error', 'Unreachable');
+    }
+  }, 2000);
 }
 
 function handleProgressEvent(msg) {

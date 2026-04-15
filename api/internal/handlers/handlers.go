@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -14,7 +15,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/go-chi/chi/v5/middleware"
 	"github.com/gorilla/websocket"
 
 	"gitlab.com/w11ga/neuralsearch/api/internal/cache"
@@ -33,10 +33,13 @@ var upgrader = websocket.Upgrader{
 // Handlers holds shared dependencies.
 type Handlers struct {
 	redis *cache.Client
+	db    *sql.DB // may be nil when Postgres is unavailable
 }
 
-func New(redis *cache.Client) *Handlers {
-	return &Handlers{redis: redis}
+// New creates a Handlers instance. db may be nil; ListWorkspaces will return
+// an empty list gracefully in that case.
+func New(redis *cache.Client, db *sql.DB) *Handlers {
+	return &Handlers{redis: redis, db: db}
 }
 
 // ── Response helpers ───────────────────────────────────────────────────────
@@ -148,10 +151,64 @@ func (h *Handlers) DeleteIndex(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// ListWorkspaces lists all indexed workspaces.
+// workspace is the JSON-serialisable representation of a workspaces row.
+type workspace struct {
+	ID         string     `json:"id"`
+	Name       string     `json:"name"`
+	Path       string     `json:"path"`
+	FileCount  int        `json:"file_count"`
+	ChunkCount int        `json:"chunk_count"`
+	CreatedAt  time.Time  `json:"created_at"`
+	IndexedAt  *time.Time `json:"indexed_at"` // nullable
+}
+
+// ListWorkspaces lists all workspaces ordered by most recently indexed.
+// Returns an empty list (not null) when Postgres is unavailable.
 func (h *Handlers) ListWorkspaces(w http.ResponseWriter, r *http.Request) {
-	// TODO: query from PostgreSQL indexed_files table
-	writeJSON(w, http.StatusOK, map[string]any{"workspaces": []any{}})
+	workspaces := make([]workspace, 0)
+
+	if h.db == nil {
+		writeJSON(w, http.StatusOK, map[string]any{"workspaces": workspaces})
+		return
+	}
+
+	const q = `
+		SELECT id, name, path, file_count, chunk_count, created_at, indexed_at
+		FROM   workspaces
+		ORDER  BY COALESCE(indexed_at, created_at) DESC`
+
+	rows, err := h.db.QueryContext(r.Context(), q)
+	if err != nil {
+		slog.Error("ListWorkspaces query failed", "error", err)
+		errJSON(w, http.StatusInternalServerError, "DB_ERROR", "Failed to query workspaces")
+		return
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var ws workspace
+		if err := rows.Scan(
+			&ws.ID,
+			&ws.Name,
+			&ws.Path,
+			&ws.FileCount,
+			&ws.ChunkCount,
+			&ws.CreatedAt,
+			&ws.IndexedAt,
+		); err != nil {
+			slog.Error("ListWorkspaces scan failed", "error", err)
+			errJSON(w, http.StatusInternalServerError, "DB_ERROR", "Failed to read workspace row")
+			return
+		}
+		workspaces = append(workspaces, ws)
+	}
+	if err := rows.Err(); err != nil {
+		slog.Error("ListWorkspaces rows error", "error", err)
+		errJSON(w, http.StatusInternalServerError, "DB_ERROR", "Failed to iterate workspace rows")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{"workspaces": workspaces})
 }
 
 // ── Search handler ─────────────────────────────────────────────────────────

@@ -4,6 +4,28 @@
 {% block content %}
 <h1 class="page-title">Settings</h1>
 
+{% if flash == "saved" %}
+<div id="settings-flash"
+     style="display:flex; align-items:center; gap:var(--sp-sm);
+            background:color-mix(in srgb,#22C55E 10%,var(--surface));
+            border:1px solid #22C55E; border-radius:var(--r-md);
+            padding:12px var(--sp-md); margin-bottom:var(--sp-lg);
+            font-size:13px; color:#22C55E">
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+  Settings saved successfully.
+</div>
+<script>setTimeout(() => { const f = document.getElementById('settings-flash'); if (f) f.style.display = 'none'; }, 3000);</script>
+{% elif flash and flash.startswith('error:') %}
+<div style="display:flex; align-items:center; gap:var(--sp-sm);
+            background:color-mix(in srgb,#EF4444 10%,var(--surface));
+            border:1px solid #EF4444; border-radius:var(--r-md);
+            padding:12px var(--sp-md); margin-bottom:var(--sp-lg);
+            font-size:13px; color:#EF4444">
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+  Failed to save: {{ flash[6:] }}
+</div>
+{% endif %}
+
 <form method="POST" action="/settings">
 
   <!-- Connection settings -->
