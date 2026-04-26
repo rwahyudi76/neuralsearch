@@ -21,6 +21,7 @@ import (
 	"gitlab.com/w11ga/neuralsearch/api/internal/db"
 	"gitlab.com/w11ga/neuralsearch/api/internal/handlers"
 	mw "gitlab.com/w11ga/neuralsearch/api/internal/middleware"
+	"gitlab.com/w11ga/neuralsearch/api/internal/reqtrace"
 )
 
 func main() {
@@ -54,12 +55,16 @@ func main() {
 		slog.Info("PostgreSQL connected")
 	}
 
+	// Request tracing (APM)
+	traceStore := reqtrace.NewJSONFileStore(".logs/traces.jsonl")
+
 	// Router
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
 	r.Use(middleware.RealIP)
 	r.Use(mw.StructuredLogger(logger))
 	r.Use(middleware.Recoverer)
+	r.Use(reqtrace.Middleware(traceStore))
 	r.Use(cors.Handler(cors.Options{
 		AllowedOrigins:   []string{"*"},
 		AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
