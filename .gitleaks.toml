@@ -1,0 +1,7 @@
+[allowlist]
+description = "Allow placeholder tokens in documentation and test fixtures"
+paths = [
+  '''README\.md''',
+  '''docs/API\.md''',
+  '''api/internal/handlers/handlers_test\.go''',
+]

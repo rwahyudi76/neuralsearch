@@ -7,7 +7,6 @@ For AST-accurate parsing, install the go binary and use subprocess.
 from __future__ import annotations
 
 import re
-import textwrap
 from typing import Iterator
 
 from indexer.embedder.chunker import ParseResult
@@ -26,12 +25,10 @@ _FUNC_RE = re.compile(
 
 
 def parse(file_path: str, content: str) -> Iterator[ParseResult]:
-    lines   = content.splitlines()
-    n_lines = len(lines)
+    lines = content.splitlines()
 
     for m in _FUNC_RE.finditer(content):
         # Locate start line (1-indexed)
-        start_line = content[: m.start()].count("\n") + 1
         func_start = content[: m.start("name")].count("\n") + 1
 
         name     = m.group("name")

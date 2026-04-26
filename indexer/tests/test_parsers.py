@@ -1,15 +1,14 @@
 """Tests for language-specific AST parsers."""
 
 import sys
-import os
 from pathlib import Path
 
 # Add indexer root to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from parsers.python_parser import parse_python
 from parsers.go_parser import parse_go
 from parsers.js_parser import parse_js
+from parsers.python_parser import parse_python
 
 FIXTURES = Path(__file__).parent.parent.parent / "tests" / "fixtures"
 

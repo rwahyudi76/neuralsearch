@@ -85,10 +85,13 @@ ok "docker compose $(docker compose version --short)"
 # Python 3.10+
 if ! command -v python3 &>/dev/null; then
   info "Installing Python 3..."
-  [ "$PLATFORM" = "macos" ] && pkg_install python@3.12 || pkg_install python3 python3-pip
+  if [ "$PLATFORM" = "macos" ]; then
+    pkg_install python@3.12
+  else
+    pkg_install python3 python3-pip
+  fi
 fi
 PY_VER=$(python3 -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')
-REQUIRED_PY="3.10"
 if python3 -c "import sys; sys.exit(0 if sys.version_info >= (3,10) else 1)"; then
   ok "python3 $PY_VER"
 else
@@ -104,6 +107,7 @@ if ! command -v go &>/dev/null; then
     [ "$ARCH" = "aarch64" ] && GO_ARCH="arm64"
     curl -fsSL "https://go.dev/dl/go${GO_VER}.linux-${GO_ARCH}.tar.gz" | sudo tar -C /usr/local -xz
     export PATH="$PATH:/usr/local/go/bin"
+    # shellcheck disable=SC2016
     echo 'export PATH="$PATH:/usr/local/go/bin"' >> ~/.bashrc
   else
     pkg_install go
@@ -228,7 +232,7 @@ for i in $(seq 1 20); do
     break
   fi
   sleep 2
-  [ $i -eq 20 ] && warn "API server took long to start — check: docker compose logs ns_api"
+  [ "$i" -eq 20 ] && warn "API server took long to start — check: docker compose logs ns_api"
 done
 
 # ── Step 8: Summary ───────────────────────────────────────────

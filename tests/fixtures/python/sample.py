@@ -27,7 +27,8 @@ def validate_jwt_token(token: str, secret: str) -> Optional[dict]:
         ).hexdigest()
         if not hmac.compare_digest(signature, expected_sig):
             return None
-        import base64, json
+        import base64
+        import json
         payload = json.loads(base64.b64decode(payload_b64 + "=="))
         return payload
     except Exception:

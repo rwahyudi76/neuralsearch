@@ -18,7 +18,6 @@ from qdrant_client.models import (
     MatchValue,
     PayloadSchemaType,
     PointStruct,
-    SearchRequest,
     VectorParams,
 )
 
@@ -143,7 +142,10 @@ class NeuralQdrant:
         result = self.client.delete(
             collection_name=self.collection,
             points_selector=Filter(
-                must=[FieldCondition(key="workspace", match=MatchValue(value=workspace))]
+                must=[FieldCondition(
+                    key="workspace",
+                    match=MatchValue(value=workspace),
+                )]
             ),
         )
         logger.info("Deleted workspace '%s' from Qdrant", workspace)
@@ -154,7 +156,10 @@ class NeuralQdrant:
         result = self.client.count(
             collection_name=self.collection,
             count_filter=Filter(
-                must=[FieldCondition(key="workspace", match=MatchValue(value=workspace))]
+                must=[FieldCondition(
+                    key="workspace",
+                    match=MatchValue(value=workspace),
+                )]
             ),
         )
         return result.count

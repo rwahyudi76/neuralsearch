@@ -114,7 +114,11 @@ def _extract_javadoc(content: str, start_line: int) -> str:
         idx -= 1
 
     # Walk backwards through the doc comment
-    while idx >= 0 and lines[idx].strip() not in ("", ) or (idx >= 0 and "*" in lines[idx]):
+    while (
+        idx >= 0
+        and lines[idx].strip() not in ("",)
+        or (idx >= 0 and "*" in lines[idx])
+    ):
         line = lines[idx].strip().lstrip("/*").lstrip()
         if line:
             result.insert(0, line)

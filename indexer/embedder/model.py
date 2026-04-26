@@ -25,7 +25,11 @@ class CodeEmbedder:
 
     _instance: Optional["CodeEmbedder"] = None
 
-    def __init__(self, model_name: str = _DEFAULT_MODEL, cache_dir: str = _MODEL_CACHE) -> None:
+    def __init__(
+        self,
+        model_name: str = _DEFAULT_MODEL,
+        cache_dir: str = _MODEL_CACHE,
+    ) -> None:
         logger.info("Loading embedding model: %s from %s", model_name, cache_dir)
         Path(cache_dir).mkdir(parents=True, exist_ok=True)
         self.model = SentenceTransformer(model_name, cache_folder=cache_dir)

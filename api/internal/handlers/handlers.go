@@ -330,8 +330,7 @@ func searchCacheKey(query, lang, workspace string) string {
 func cacheInt(key string, fallback int) int {
 	if v := os.Getenv(key); v != "" {
 		var i int
-		fmt.Sscanf(v, "%d", &i)
-		if i > 0 {
+		if _, err := fmt.Sscanf(v, "%d", &i); err == nil && i > 0 {
 			return i
 		}
 	}

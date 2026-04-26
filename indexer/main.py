@@ -10,9 +10,14 @@ import logging
 import os
 import time
 from pathlib import Path
-from typing import AsyncIterator
 
-from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, WebSocket
+from fastapi import (
+    BackgroundTasks,
+    FastAPI,
+    HTTPException,
+    WebSocket,
+    WebSocketDisconnect,
+)
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
@@ -116,7 +121,8 @@ def search(req: SearchRequest) -> dict:
         workspace=req.workspace,
     )
 
-    if req.rerank and len(results) > 1 and os.getenv("RERANK_ENABLED", "true").lower() == "true":
+    rerank_on = os.getenv("RERANK_ENABLED", "true").lower() == "true"
+    if req.rerank and len(results) > 1 and rerank_on:
         results = _rerank(req.query, results)
 
     elapsed_ms = round((time.perf_counter() - t0) * 1000, 1)
@@ -138,8 +144,10 @@ async def index_stream(ws: WebSocket, job_id: str) -> None:
             if job["status"] in ("complete", "error"):
                 break
             await asyncio.sleep(0.5)
+    except WebSocketDisconnect:
+        pass  # client disconnected normally
     except Exception:
-        pass
+        logger.warning("WebSocket error for job %s", job_id, exc_info=True)
     finally:
         if ws in _ws_connections.get(job_id, []):
             _ws_connections[job_id].remove(ws)
@@ -212,7 +220,10 @@ async def _run_indexing(req: IndexRequest) -> None:
 
         job["status"]   = "complete"
         job["duration"] = round(time.time() - job["started_at"], 1)
-        logger.info("Indexing complete: %d files, workspace=%s", len(files), req.workspace)
+        logger.info(
+            "Indexing complete: %d files, workspace=%s",
+            len(files), req.workspace,
+        )
 
     except Exception as e:
         logger.exception("Indexing failed: %s", e)
@@ -229,7 +240,10 @@ async def _flush_batch(texts: list[str], payloads: list[dict]) -> None:
 
 
 def _is_ignored(path: Path) -> bool:
-    IGNORE_DIRS  = {".git", "node_modules", "__pycache__", ".venv", "vendor", "dist", "build"}
+    IGNORE_DIRS = {
+        ".git", "node_modules", "__pycache__",
+        ".venv", "vendor", "dist", "build",
+    }
     IGNORE_EXTS  = {".min.js", ".min.css", ".map", ".lock", ".sum"}
     if any(p in IGNORE_DIRS for p in path.parts):
         return True

@@ -4,7 +4,9 @@ WORKDIR /app
 
 # System deps for Python packages
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential curl git \
+    build-essential=12.9 \
+    curl=7.88.1-10+deb12u8 \
+    git=1:2.39.5-0+deb12u1 \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .

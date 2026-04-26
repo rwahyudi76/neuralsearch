@@ -2,6 +2,7 @@
 
 import sys
 from pathlib import Path
+
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from embedder.chunker import ParseResult, chunk_file
@@ -12,7 +13,9 @@ MAX_TOKENS = 512
 
 
 class TestChunker:
-    def _make_result(self, name="fn", body="x = 1\n" * 10, language="python") -> ParseResult:
+    def _make_result(
+        self, name="fn", body="x = 1\n" * 10, language="python",
+    ) -> ParseResult:
         return ParseResult(
             name=name,
             signature=f"def {name}():",
@@ -52,7 +55,10 @@ class TestChunker:
             assert chunk.file_path, "chunk.file_path should not be empty"
             assert chunk.start_line > 0
             assert chunk.end_line >= chunk.start_line
-            assert chunk.language in ("python", "go", "javascript", "typescript", "rust", "java")
+            assert chunk.language in (
+                "python", "go", "javascript",
+                "typescript", "rust", "java",
+            )
 
     def test_unknown_extension_returns_empty(self):
         chunks = chunk_file("test.xyz", "some content here")
@@ -62,4 +68,6 @@ class TestChunker:
         content = (FIXTURES / "python" / "sample.py").read_text()
         chunks = chunk_file(str(FIXTURES / "python" / "sample.py"), content)
         names_with_lines = [(c.name, c.start_line) for c in chunks]
-        assert len(names_with_lines) == len(set(names_with_lines)), "Duplicate chunks detected"
+        assert (
+            len(names_with_lines) == len(set(names_with_lines))
+        ), "Duplicate chunks detected"

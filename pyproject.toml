@@ -1,0 +1,9 @@
+[tool.bandit]
+skips = ["B101"]
+exclude_dirs = ["tests", "indexer/tests"]
+
+[tool.ruff]
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]

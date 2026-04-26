@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from typing import Iterator
 
 import tiktoken
 
@@ -109,7 +108,11 @@ def chunk_file(file_path: str, content: str | None = None) -> list[ParseResult]:
 def _get_parser(language: str):
     """Return the parser function for the given language."""
     from indexer.parsers import (
-        python_parser, go_parser, js_parser, rust_parser, java_parser
+        go_parser,
+        java_parser,
+        js_parser,
+        python_parser,
+        rust_parser,
     )
     MAP = {
         "python":     python_parser.parse,

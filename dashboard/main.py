@@ -5,15 +5,16 @@ Serves the web UI for search, index management, and settings.
 from __future__ import annotations
 
 import json
+import logging
 import os
 from pathlib import Path
 from typing import Any
 
+import httpx
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-import httpx
 
 BASE_DIR    = Path(__file__).parent
 TEMPLATES   = Jinja2Templates(directory=str(BASE_DIR / "templates"))
@@ -37,8 +38,11 @@ def load_config() -> dict[str, Any]:
     if CONFIG_PATH.exists():
         try:
             return {**_DEFAULT_CONFIG, **json.loads(CONFIG_PATH.read_text())}
-        except Exception:
-            pass
+        except (json.JSONDecodeError, OSError):
+            logging.warning(
+                "Failed to load config from %s, using defaults",
+                CONFIG_PATH,
+            )
     return dict(_DEFAULT_CONFIG)
 
 
@@ -54,7 +58,8 @@ app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="stat
 
 @app.get("/", response_class=HTMLResponse)
 async def index(request: Request):
-    return TEMPLATES.TemplateResponse("search.html", {"request": request, "title": "Search"})
+    ctx = {"request": request, "title": "Search"}
+    return TEMPLATES.TemplateResponse("search.html", ctx)
 
 
 @app.get("/indexes", response_class=HTMLResponse)
@@ -66,7 +71,12 @@ async def indexes(request: Request):
         except Exception:
             workspaces = []
     return TEMPLATES.TemplateResponse(
-        "index_manager.html", {"request": request, "title": "Index Manager", "workspaces": workspaces}
+        "index_manager.html",
+        {
+            "request": request,
+            "title": "Index Manager",
+            "workspaces": workspaces,
+        },
     )
 
 
@@ -82,7 +92,8 @@ async def settings_get(request: Request):
 
 @app.post("/settings", response_class=HTMLResponse)
 async def settings_post(request: Request):
-    """Persist settings to .neuralsearch.json and return the settings page with a flash."""
+    """Persist settings to .neuralsearch.json and return
+    the settings page with a flash."""
     form = await request.form()
 
     config = load_config()
@@ -189,7 +200,10 @@ async def htmx_search(request: Request):
                 {
                     "request": request,
                     "error": "Service unavailable",
-                    "detail": "Cannot reach the NeuralSearch API. Make sure the Go server is running.",
+                    "detail": (
+                        "Cannot reach the NeuralSearch API."
+                        " Make sure the Go server is running."
+                    ),
                 },
             )
         except Exception as exc:
@@ -200,7 +214,11 @@ async def htmx_search(request: Request):
 
     return TEMPLATES.TemplateResponse(
         "components/results.html",
-        {"request": request, "results": data.get("results", []), "elapsed_ms": data.get("elapsed_ms", 0)},
+        {
+            "request": request,
+            "results": data.get("results", []),
+            "elapsed_ms": data.get("elapsed_ms", 0),
+        },
     )
 
 
@@ -240,7 +258,10 @@ async def htmx_index(request: Request):
                 {
                     "request": request,
                     "error": "Service unavailable",
-                    "detail": "Cannot reach the NeuralSearch API. Make sure the Go server is running.",
+                    "detail": (
+                        "Cannot reach the NeuralSearch API."
+                        " Make sure the Go server is running."
+                    ),
                 },
             )
         except Exception as exc:

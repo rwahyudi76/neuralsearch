@@ -15,14 +15,14 @@ RUN CGO_ENABLED=0 GOOS=linux go build \
 # ── Dev stage (with air for hot reload) ──────────────────────────────────
 FROM golang:1.23-alpine AS dev
 WORKDIR /app
-RUN go install github.com/air-verse/air@latest
+RUN go install github.com/air-verse/air@v1.61.7
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 CMD ["air", "-c", ".air.toml"]
 
 # ── Production (distroless) ───────────────────────────────────────────────
-FROM gcr.io/distroless/static-debian12 AS production
+FROM gcr.io/distroless/static-debian12:nonroot AS production
 
 COPY --from=builder /build/neuralsearch-api /neuralsearch-api
 
