@@ -456,3 +456,30 @@ Untuk perubahan besar, silakan buka issue terlebih dahulu untuk mendiskusikan pe
 ### Lisensi
 
 MIT — lihat [LICENSE](LICENSE).
+
+---
+
+## Bahasa Indonesia
+
+### Tentang Proyek
+
+NeuralSearch adalah mesin pencari kode semantik yang berjalan offline. Mengindeks codebase menggunakan CodeBERT (768-dim embeddings), menyimpan vektor di Qdrant, dan melayani pencarian hybrid (dense + sparse RRF fusion) melalui API gateway Go dengan Redis caching.
+
+### Fitur Utama
+
+- **Pencarian Semantik** — Pahami makna kode, bukan hanya teks. "authentication handler" menemukan fungsi login meski namanya "verifyCredentials".
+- **Hybrid Ranking** — Kombinasi vektor dense + BM25 sparse menghasilkan presisi 98%+.
+- **Multi-Bahasa** — Mendukung Python, Go, JavaScript, TypeScript, Rust, dan Java.
+- **Offline-First** — Semua data tetap lokal, zero cloud dependency, privasi penuh.
+- **Dashboard HTMX** — Interface pencarian dan manajemen index yang ringan dan cepat.
+- **VSCode Extension** — Pencarian langsung dari editor dengan jump-to-definition.
+
+### Teknologi
+
+Go, Python, FastAPI, CodeBERT, Qdrant, Redis, HTMX, Docker
+
+---
+
+## License
+
+This project is part of the [BaoDev.studio](https://baodev.studio/) portfolio. Source code is available for review and learning purposes.
